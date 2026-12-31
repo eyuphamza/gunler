@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Günler</title>
+<meta name="claude:search" content="Kişisel takvim uygulaması. Üstte günler kaydırılabilen küçük sayfalar olarak durur, gömülü slider ile ayın haftası ve günü seçilir, yıl ve ay görünümü açılır; her günde diyet notu, idman ve harcama görünür; altında seçili günün özeti ve hızlı harcama düğmesi vardır. Diyet, spor ve gider için ayrı sayfalar açılır. Günlük, habit tracker ve harcama takibi benzeri.">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17131c" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="ev">
+  <header>
+    <button class="yuvarlak altta" data-geri aria-label="Geri"><svg viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><h1 id="sekmeAd" class="altta"></h1>
+    <button id="ayAdi" title="Ay görünümü"></button>
+    <button id="ayarAc" class="yuvarlak" aria-label="Yedek ve ayarlar"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg></button>
+  </header>
+  <div id="takvim">
+    <div id="serit" role="group" aria-label="Günler"></div>
+    <div id="mercek" aria-hidden="true"></div>
+  </div>
+  <div id="kaydirac" role="slider" tabindex="0" aria-label="Ayın haftası" aria-valuemin="1"><div id="kayan"><i id="topuz"></i></div><div id="parcalar"></div></div>
+  <div class="ozetUst"><h2 id="ozetBaslik"></h2><button id="buguneDon" hidden>Bugüne dön</button></div>
+  <div id="gunListe" class="altta"></div>
+  <div id="kartlar">
+    <div id="giderYer"></div>
+    <div class="sag"><div id="diyetYer"></div><div id="sporYer"></div></div>
+  </div>
+  <p id="uyari" hidden></p>
+  <button class="altEkle sporda" data-ekle="spor" style="--r:var(--spor);--ri:var(--sporI)">İdman ekle</button>
+  <button id="hizliGider" data-ekle="gider" aria-label="Harcama yaz"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+</main>
+<main id="alt" hidden></main>
+
+<dialog id="formD" aria-labelledby="formBaslik">
+  <div class="ust">
+    <h2 id="formBaslik"></h2>
+    <button type="button" id="formSil" class="cop" aria-label="Bu kaydı sil" hidden><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg></button>
+    <button class="yuvarlak" data-kapat aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <form id="form" novalidate></form>
+</dialog>
+
+<dialog id="idmanD" aria-labelledby="idmanBaslik">
+  <div class="ust">
+    <button class="yuvarlak" id="idmanGeri" data-adim="liste" aria-label="Rutinlere dön"><svg viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
+    <h2 id="idmanBaslik"></h2>
+    <button id="rutinKaldir" class="cop" aria-label="Bu rutini listeden kaldır" title="Rutini kaldır" hidden><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg></button>
+    <button class="yuvarlak" data-kapat aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div id="idmanIci"></div>
+</dialog>
+
+<dialog id="ayarD" aria-labelledby="ayarBaslik">
+  <div class="ust">
+    <h2 id="ayarBaslik">Yedek</h2>
+    <button class="yuvarlak" data-kapat aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <p id="yedekDurum"></p>
+  <div id="yedekSoru" hidden>
+    <p id="yedekSoruMetin"></p>
+    <button id="soruYukle" class="ana">Yedeği geri yükle</button>
+    <button id="soruAtla">Yüklemeden devam et</button>
+  </div>
+  <button id="klasorSec" class="ana">Yedek klasörü seç</button>
+  <button id="simdiYedekle" hidden>Şimdi yedekle</button>
+  <h3>Tek dosya</h3>
+  <p>Bütün kayıtlarını tek dosyaya koyar. Başka cihaza taşımak için de kullanılır.</p>
+  <button id="dosyaIndir">Yedek dosyası indir</button>
+  <button id="dosyaYukle">Dosyadan geri yükle</button>
+  <input type="file" id="yedekDosya" accept=".json,application/json" hidden>
+</dialog>
+
+<div id="bildirim" role="status" hidden><span></span><button hidden>Geri al</button></div>
+<script src="app.js"></script>
+</body>
+</html>
