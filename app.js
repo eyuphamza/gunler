@@ -29,7 +29,7 @@ const TURLER = {
   rutin: { ad: 'Rutin', gizli: 1 }, // idman ekleme listesindeki kalıp: ad ve tür. kaldirildi: listeden çıkarılmış
   foto: { ad: 'Fotoğraf', gizli: 1, ikon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>', yuz: () => '', puan: () => 1 },
   diyet: {
-    ad: 'Diyet',  ikon: '<path d="M12 8c-3-3-8-1-8 4 0 4 3 9 6 9 1 0 1-.5 2-.5s1 .5 2 .5c3 0 6-5 6-9 0-5-5-7-8-4z"/><path d="M12 8c0-3 1.5-5 4-5"/>',
+    ad: 'Diyet',  ikon: '<path d="M12 4v16M8 20h8M5 6.5l7-1.5 7 1.5"/><path d="M5 6.5L2.3 13a2.8 2.8 0 0 0 5.4 0zM19 6.5L16.3 13a2.8 2.8 0 0 0 5.4 0z"/>',
     serit: l => l.at(-1).skor, puan: x => x.skor || 0
   },
   spor: {
@@ -45,12 +45,7 @@ const TURLER = {
   },
   gider: {
     ad: 'Gider', ikon: '<path d="M5 3v18l3-2 2 2 2-2 2 2 2-2 3 2V3z"/><path d="M9 8h6M9 12h6"/>',
-    alanlar: [
-      { k: 'tutar', ad: 'Tutar (₺)', tip: 'sayi' },
-      { k: 'kat', ad: 'Kategori', tip: 'secim', sec: ['Market', 'Yemek', 'Ulaşım', 'Ev', 'Eğlence', 'Sağlık', 'Diğer'] },
-      { k: 'not', ad: 'Not', tip: 'yazi' }],
-    serit: l => { const n = topla(l, x => x.tutar); return (n < 10000 ? eksi(Math.round(n)) : '-' + new Intl.NumberFormat('tr-TR', { notation: 'compact' }).format(n)) + '₺'; }, puan: x => x.tutar, baslik: x => `${para(x.tutar)}, ${x.kat}`, grup: x => x.kat, birim: n => para(n),
-    ozet: l => l.length ? `Bu ay ${para(topla(l, x => x.tutar))} harcadın` : 'Bu ay gider kaydı yok'
+    serit: l => { const n = topla(l, x => x.tutar); return (n < 10000 ? eksi(Math.round(n)) : '-' + new Intl.NumberFormat('tr-TR', { notation: 'compact' }).format(n)) + '₺'; }, puan: x => x.tutar
   },
   dusunce: {
     ad: 'Düşünce', gizli: 1, ikon: '<path d="M4 5h16v11H11l-4 4v-4H4z"/>',
@@ -73,6 +68,21 @@ const turSimge = h => `<svg class="yog" viewBox="0 0 24 24" role="img" aria-labe
 const turCevir = x => { const y = { Yoğun: 'Spor salonu', Orta: 'Spor salonu', Basit: 'Ev idmanı', Kardiyo: /yüz/i.test(x.ne) ? 'Yüzme' : 'Koşu' }[x.hacim]; return y ? { ...x, hacim: y, eskiHacim: x.hacim } : null; };
 // Haftalık takvimde öne çıkan idman: önce tür sırası, eşitse puan
 const enYogun = l => { const p = x => ({ 'Spor salonu': 4, Yüzme: 3, Koşu: 2, 'Ev idmanı': 1 }[x.hacim] || 0) * 100 + (x.skor || 0); return l.reduce((a, b) => p(b) > p(a) ? b : a); };
+// Harcama kategorileri: hazır olanlar ve kendi eklediklerin (geçmiş harcamalardan), en çok kullanılan başta
+const KAT = {
+  Market: '<path d="M3 4h2.5l2.5 11h10l2-7.5H6.5"/><circle cx="9.5" cy="19" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/>',
+  Yemek: '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-3 0-3-11 0-11z"/>',
+  Ulaşım: '<path d="M5 4h14v13H5zM5 11h14M7 17v3M17 17v3"/><path d="M8.5 14h.1M15.5 14h.1"/>',
+  Ev: '<path d="M4 11.5L12 4.5l8 7M6.5 10v9.5h11V10M12 19.5V14"/>',
+  Eğlence: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.9l-5.3 2.8 1.1-5.9L3.5 9.7l5.9-.8z"/>',
+  Sağlık: '<path d="M12 20S4 15 4 9.2C4 6.5 6 5 8 5c1.7 0 3.1 1 4 2.5C12.9 6 14.3 5 16 5c2 0 4 1.5 4 4.2C20 15 12 20 12 20z"/>',
+  Diğer: '<path stroke-width="4" d="M5 12h.1M12 12h.1M19 12h.1"/>'
+};
+const katSimge = k => `<svg class="yog" viewBox="0 0 24 24" aria-hidden="true">${KAT[k] || '<path d="M4 4h8l8 8-8 8-8-8z"/><path d="M8.5 8.5h.1"/>'}</svg>`;
+const kategoriler = () => {
+  const n = new Map(Object.keys(KAT).map(k => [k, 0])); for (const x of kayitlar) if (x.tur === 'gider') n.set(x.kat, (n.get(x.kat) || 0) + 1);
+  const sira = [...n.keys()]; return sira.slice().sort((a, b) => (a === 'Diğer') - (b === 'Diğer') || n.get(b) - n.get(a) || sira.indexOf(a) - sira.indexOf(b));
+};
 const ACIK = Object.keys(TURLER).filter(t => !TURLER[t].gizli);
 const renk = t => `--r:var(--${t});--ri:var(--${t}I)`;
 const ikon = t => `<svg viewBox="0 0 24 24" aria-hidden="true">${TURLER[t].ikon}</svg>`;
@@ -125,33 +135,45 @@ const ayGunleri = (y, a) => Array.from({ length: new Date(y, a + 1, 0).getDate()
 
 /* Haftanın küçük sayfaları: her gün dikey bir sayfa, içinde diyet, spor ve gider bantları */
 // Aynı takvimi kullanan sayfalar: ana ekran hepsinin, diğerleri kendi kayıtlarının özetini gösterir
-const TAKVIMLI = ['bugun', 'spor', 'diyet'];
+const TAKVIMLI = ['bugun', 'spor', 'diyet', 'gider'];
 const idmanBantlari = l => { const n = l.length > 3 ? 2 : 3; return Array.from({ length: 3 }, (_, i) => i < n && l[i] ? `<span class="bant" style="${renk('spor')}"><span>${turSimge(l[i].hacim)}<span>${esc(l[i].ne)}</span></span></span>` : i === n && l.length > 3 ? `<span class="bant" style="${renk('spor')}">+${l.length - 2}</span>` : '<span class="bant"></span>').join(''); };
 // Diyette puanlanan gün tam dolu görünür, içinde yalnız puan; not düşülmüşse üstünde küçük bir kağıt
 const NOT = '<svg class="notVar" viewBox="0 0 24 24" role="img" aria-label="Not var"><path d="M5 3h14v12l-6 6H5z"/><path d="M19 15h-6v6M9 8h6M9 12h3"/></svg>';
 const puanTupu = l => { const x = l.at(-1); return x ? `<span class="tup ${x.skor ? 'dolu' : ''}" style="${renk('diyet')}">${x.not ? NOT : ''}${x.skor ? `<b>${x.skor}</b>` : ''}</span>` : ''; };
+const giderBantlari = l => { const n = l.length > 3 ? 2 : 3; return Array.from({ length: 3 }, (_, i) => i < n && l[i] ? `<span class="bant b-gider" style="${renk('gider')}"><span>${katSimge(l[i].kat)}<span>${TURLER.gider.serit([l[i]])}</span></span></span>` : i === n && l.length > 3 ? `<span class="bant" style="${renk('gider')}">+${l.length - 2}</span>` : '<span class="bant"></span>').join(''); };
 const sayfacik = k => {
   const d = tarih(k), l = gunKayitlari(k), gel = k > bugun;
   return `<button class="sayfacik ${k === secili ? 'secili' : ''} ${d.getDay() === 1 ? 'pzt' : ''} ${k === bugun ? 'bugun' : ''} ${gel ? 'gelecek' : ''}" data-sec="${k}" ${gel ? 'disabled' : ''} aria-pressed="${k === secili}" aria-label="${bicim(d, { day: 'numeric', month: 'long', weekday: 'long' })}">
-    <span class="gunUst"><span>${bicim(d, { weekday: 'short' })}</span><b>${d.getDate()}</b></span>${sayfa === 'spor' ? idmanBantlari(l.filter(x => x.tur === 'spor')) : sayfa === 'diyet' ? puanTupu(l.filter(x => x.tur === 'diyet')) : ACIK.map(t => { const x = l.filter(q => q.tur === t && (t !== 'diyet' || q.skor)); return `<span class="bant b-${t}" ${x.length ? `style="${renk(t)}"` : ''}>${x.length ? `<span>${t === 'spor' ? turSimge(enYogun(x).hacim) : ''}<span>${esc(TURLER[t].serit(x))}</span></span>${t === 'spor' && x.length > 1 ? `<small>+${x.length - 1}</small>` : ''}` : ''}</span>`; }).join('')}</button>`;
+    <span class="gunUst"><span>${bicim(d, { weekday: 'short' })}</span><b>${d.getDate()}</b></span>${sayfa === 'spor' ? idmanBantlari(l.filter(x => x.tur === 'spor')) : sayfa === 'gider' ? giderBantlari(l.filter(x => x.tur === 'gider')) : sayfa === 'diyet' ? puanTupu(l.filter(x => x.tur === 'diyet')) : ACIK.map(t => { const x = l.filter(q => q.tur === t && (t !== 'diyet' || q.skor)); return `<span class="bant b-${t}" ${x.length ? `style="${renk(t)}"` : ''}>${x.length ? `<span>${t === 'spor' ? turSimge(enYogun(x).hacim) : ''}<span>${esc(TURLER[t].serit(x))}</span></span>${t === 'spor' && x.length > 1 ? `<small>+${x.length - 1}</small>` : ''}` : ''}</span>`; }).join('')}</button>`;
 };
-// Kaydı olan her gün çubuk alır; skoru olmayan eski kayıtlar yarım boy görünür (nabizCiz)
-// Diyet: küçük silindir. Puan varsa dolgun renk ve puan; yoksa soluk ve soru işareti
+// Diyet: dikey kart. Kartın kendisi geçmişi açar, alttaki yuvarlak puanı ve not kağıdını
 const diyetSilindir = () => {
-  const n = puanlilar(secili, 'diyet').at(-1)?.skor;
-  return `<button class="silindir ${n ? 'dolu' : ''}" data-sayfa="diyet" style="${renk('diyet')}" aria-label="Diyet, ${n ? n + ' puan' : 'puan yok'}">${ikon('diyet')}<b>${n || '?'}</b></button>`;
+  const n = turdekiler(secili, 'diyet').at(-1)?.skor;
+  return `<div class="silindir ${n ? 'dolu' : ''}" style="${renk('diyet')}"><button class="diyetAc" data-sayfa="diyet" aria-label="Diyet geçmişi">${ikon('diyet')}</button><button id="diyetKapsul" aria-label="${n ? `Diyet ${n} puan, değiştir` : 'Diyeti puanla'}">${n || '?'}</button></div>`;
 };
-// Spor: sağ üstte büyük kare
+// Spor kartı: kartın kendisi geçmişi açar, yalnız sol alttaki artı idman ekler
 const sporKare = () => {
   const l = turdekiler(secili, 'spor');
-  const ic = !l.length ? '' : `<ul>${l.map(x => `<li>${turSimge(x.hacim)}<span>${esc(x.ne)}</span><b>${x.skor || ''}</b></li>`).join('')}</ul>`;
-  return `<div class="kare ${l.length ? 'dolu' : ''}" style="${renk('spor')}"><button class="govde" data-sayfa="spor" aria-label="Spor, ${l.length ? l.length + ' idman' : 'idman yok'}">${ikon('spor')}${ic}</button></div>`;
+  return `<div id="sporKart" class="kare ${l.length ? 'dolu' : ''}" style="${renk('spor')}"><button class="gecmis" data-sayfa="spor" aria-label="Spor geçmişi${l.length ? `, bu gün ${l.length} idman` : ''}">${ikon('spor')}
+    <span class="idmanlar">${l.map(x => `<span>${turSimge(x.hacim)}<span>${esc(x.ne)}</span><b>${x.skor || ''}</b></span>`).join('')}</span></button>
+    <button class="idmanArti" data-ekle="spor" aria-label="İdman ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>`;
 };
-// Gider: aşağı uzanan kağıt, her harcama bir satır
-const giderKagit = () => {
-  const l = turdekiler(secili, 'gider'), satir = l.map(x => `<li>${eksi(x.tutar)}</li>`);
-  return `<div class="kagit ${l.length ? 'dolu' : ''}" style="${renk('gider')}"><button class="govde" data-sayfa="gider" aria-label="Gider${l.length ? `, toplam ${para(topla(l, x => x.tutar))}` : ', harcama yok'}">${ikon('gider')}<ul>${satir.join('') || '<li>-</li>'}</ul></button><button class="arti" data-ekle="gider" aria-label="Harcama yaz"><svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3.5 3.5L8.5 19z"/><path d="M14.5 6l3.5 3.5"/></svg></button></div>`;
-};
+/* Gider: ekranın alt kenarından uzanan fiş. Harcamalar kadar uzar; yenisi yazılınca adım adım yukarı çıkar. */
+let yaziciBoy = 0, basiliyor = false, yaziciAn = null;
+function yaziciCiz() {
+  const l = turdekiler(secili, 'gider'), k = $('fis'), dolu = l.length > 0;
+  k.classList.toggle('bos', !dolu); k.setAttribute('aria-label', dolu ? `Gider, toplam ${para(topla(l, x => x.tutar))}` : 'Gider, harcama yok');
+  k.innerHTML = dolu ? `<ul>${l.map(x => `<li><span>${esc(x.not || x.kat)}</span><b>${eksi(x.tutar)}</b></li>`).join('')}</ul><div class="cizgi"><span>+</span></div><div class="fisToplam"><span>Toplam</span><b>${eksi(topla(l, x => x.tutar))} ₺</b></div>` : ikon('gider');
+  if (dolu) k.firstChild.scrollTop = 1e6; // en yeni satır en altta
+  yaziciAn?.cancel(); const boy = k.offsetHeight, fark = boy - yaziciBoy; yaziciBoy = boy;
+  // Kağıt en uzun halindeyse boyu değişmez, satırlar içinde kayar
+  if (basiliyor && dolu && fark < 12 && !sakin.matches && k.firstChild.scrollHeight > k.firstChild.clientHeight) { for (const li of k.firstChild.children) li.animate([{ transform: 'translateY(26px)' }, { transform: 'none' }], { duration: 425, delay: 260, fill: 'backwards', easing: 'steps(5,end)' }); basiliyor = false; return; }
+  if (!fark || sakin.matches) { basiliyor = false; return; }
+  // Kağıt motor adımlarıyla ilerler: yeni harcamada yavaş ve titreşimli, gün değişiminde hızlı
+  const yeni = basiliyor && fark > 0, adim = Math.max(2, Math.min(yeni ? 9 : 5, Math.round(Math.abs(fark) / (yeni ? 5 : 14)))), hiz = yeni ? 85 : 32; basiliyor = false;
+  yaziciAn = k.animate([{ transform: `translateY(${fark}px)` }, { transform: 'none' }], { duration: adim * hiz, delay: yeni ? 260 : 0, fill: 'backwards', easing: `steps(${adim},end)` });
+  if (yeni) setTimeout(() => { try { navigator.vibrate?.(Array.from({ length: adim * 2 - 1 }, (_, i) => i % 2 ? hiz - 12 : 12)); } catch {} }, 260);
+}
 const gunAdi = k => k === bugun ? 'Bugün' : k === kaydir(bugun, -1) ? 'Dün' : buyukHarf(bicim(tarih(k), { weekday: 'long' }));
 const uzunTarih = k => bicim(tarih(k), { day: 'numeric', month: 'long' });
 
@@ -172,8 +194,9 @@ const haftaAraligi = (hb, uzun) => { const a = tarih(hb), b = tarih(kaydir(hb, 6
 function baslikCiz() {
   if (!S.clientWidth || !S.children.length) return;
   const hb = tutuyor ? tutulan : gorunenHafta(), buHafta = hb === haftaBasi(bugun), k = haftaninGunu(hb), y = tarih(k).getFullYear();
-  const n = sayfa === 'spor' ? topla(ayGunleri(y, tarih(k).getMonth()), g => turdekiler(g, 'spor').length) : 0;
-  $('ayAdi').innerHTML = `${buyukHarf(bicim(tarih(k), { month: 'long' }))} <small>${y}</small>${n ? ` <small class="sayac">${n} idman yapıldı</small>` : ''}`;
+  const aylik = sayfa === 'spor' || sayfa === 'gider' ? ayGunleri(y, tarih(k).getMonth()).flatMap(g => turdekiler(g, sayfa)) : [];
+  const say = !aylik.length ? '' : sayfa === 'spor' ? `${aylik.length} idman yapıldı` : `${para(Math.round(topla(aylik, x => x.tutar)))} harcandı`;
+  $('ayAdi').innerHTML = `${buyukHarf(bicim(tarih(k), { month: 'long' }))} <small>${y}</small>${say ? ` <small class="sayac">${say}</small>` : ''}`;
   $('ayAdi').disabled = sayfa !== 'bugun'; if (sayfa !== 'bugun') $('sekmeAd').textContent = TURLER[sayfa].ad;
   $('buguneDon').hidden = tutuyor || (secili === bugun && buHafta);
   kaydiracCiz(hb);
@@ -216,13 +239,35 @@ S.addEventListener('pointerup', surmeBitir); S.addEventListener('pointercancel',
 function secimCiz() {
   S.querySelector('.secili')?.classList.remove('secili');
   S.querySelector(`[data-sec="${secili}"]`)?.classList.add('secili');
-  $('ozetBaslik').innerHTML = `${gunAdi(secili)} <small>${uzunTarih(secili)}</small>`;
+  $('ozetBaslik').innerHTML = `<span class="${secili === bugun ? 'bugunEtiket' : ''}">${gunAdi(secili)}</span> <small>${uzunTarih(secili)}</small>`;
   if (sayfa === 'spor') { const l = turdekiler(secili, 'spor'); $('gunListe').innerHTML = l.map(idmanSatiri).join('') || '<p class="soluk">Bu gün idman yok.</p>'; return baslikCiz(); }
   if (sayfa === 'diyet') { diyetSakla(); diyetCiz(); return baslikCiz(); }
-  $('diyetYer').innerHTML = diyetSilindir(); $('sporYer').innerHTML = sporKare(); $('giderYer').innerHTML = giderKagit();
+  if (sayfa === 'gider') { giderCiz(); return baslikCiz(); }
+  $('diyetYer').innerHTML = diyetSilindir(); $('sporYer').innerHTML = sporKare(); yaziciCiz();
   baslikCiz();
 }
 function bugunCiz(git) { seritCiz(git); secimCiz(); }
+
+/* Ana ekranda gün özetini sağa sola kaydırınca önceki ya da sonraki güne geçilir */
+{ const E = $('ev'), oynayan = () => [$('ozetBaslik'), $('kartlar')]; let t = null, yut = false;
+  const yer = e => { const dx = e.clientX - t.x; return dx < 0 && secili >= bugun ? dx * .22 : dx; }; // yarın yok, direnir
+  E.addEventListener('pointerdown', e => { yut = false; if (t || e.button || sayfa !== 'bugun' || e.target.closest('header,#takvim,#kaydirac,#diyetKapsul')) return; t = { x: e.clientX, y: e.clientY, an: performance.now(), id: e.pointerId }; });
+  E.addEventListener('pointermove', e => {
+    if (!t || e.pointerId !== t.id) return; const dx = e.clientX - t.x, dy = e.clientY - t.y;
+    if (!t.acik) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { t = null; return; } if (Math.abs(dx) < 10) return; t.acik = yut = true; try { E.setPointerCapture(e.pointerId); } catch {} }
+    const x = yer(e); for (const o of oynayan()) { o.style.transform = `translateX(${x * .55}px)`; o.style.opacity = Math.max(.25, 1 - Math.abs(x) / 260); }
+  });
+  const bitir = e => {
+    if (!t || e.pointerId !== t.id) return; const { acik, an } = t, dx = e.clientX - t.x, x = acik ? yer(e) : 0; t = null; if (!acik) return;
+    const yon = dx < 0 ? 1 : -1, git = e.type === 'pointerup' && (Math.abs(dx) > 70 || (Math.abs(dx) > 24 && Math.abs(dx) / (performance.now() - an) > .35)) && !(yon > 0 && secili >= bugun);
+    const bas = git ? { transform: `translateX(${yon * 70}px)`, opacity: 0 } : { transform: `translateX(${x * .55}px)`, opacity: .6 };
+    for (const o of oynayan()) o.style.transform = o.style.opacity = '';
+    if (git) { secili = kaydir(secili, yon); if (secili < kaydir(seritIlk, 14)) seritCiz(); secimCiz(); if (haftaBasi(secili) !== gorunenHafta()) haftayaGit(true); titre(); }
+    if (!sakin.matches) for (const o of oynayan()) o.animate([bas, { transform: 'none', opacity: 1 }], { duration: git ? 220 : 160, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  };
+  E.addEventListener('pointerup', bitir); E.addEventListener('pointercancel', bitir);
+  E.addEventListener('click', e => { if (yut) { yut = false; e.stopPropagation(); e.preventDefault(); } }, true); // kaydırma kartı açmasın
+}
 
 /* Gömülü slider iki aşamalı: altta ayın haftası seçilir, parmak kalkmadan yukarı gidince o haftanın günü.
    Bir hafta, perşembesi hangi aydaysa o aya aittir; böylece her ay tam 4 ya da 5 parçadır. */
@@ -332,37 +377,16 @@ function birimKaydi() {
   durmaZ = setTimeout(() => { if (!e.isConnected || !BIRIM[sayfa] || Math.abs(e.scrollLeft - (n + 1) * e.clientWidth) > 2) return; if (n) { bakilan = BIRIM[sayfa].kay(bakilan, n); birimCiz(); } }, 110);
 }
 
-/* Alt uygulamalar arasındaki bağ: iki gün grubunun ortalamasını karşılaştırır, veri azsa susar */
-const ortalama = (gunl, t) => { const v = gunl.map(k => turdekiler(k, t).filter(x => t !== 'diyet' || x.skor)).filter(l => l.length || t === 'gider').map(l => topla(l, TURLER[t].puan)); return v.length >= 3 ? topla(v, x => x) / v.length : null; };
-const BAG = {
-  gider: ['gider', l => l.some(x => x.tur === 'spor'), 'Spor yaptığın günlerde', 'Diğer günlerde', 'ortalama harcaman', n => para(Math.round(n))]
-};
-const bagCiz = t => {
-  if (!BAG[t]) return ''; const [olcu, kosul, a, b, ne, f] = BAG[t], g = [...gunler.keys()];
-  const p = ortalama(g.filter(k => kosul(gunKayitlari(k))), olcu), q = ortalama(g.filter(k => !kosul(gunKayitlari(k))), olcu);
-  if (p === null || q === null) return ''; const m = Math.max(p, q) || 1;
-  return `<h3>${buyukHarf(ne)}</h3><div class="bag">${[[a, p], [b, q]].map(([ad, n]) => `<div><span>${ad}</span><strong>${f(n)}</strong><i style="width:${n / m * 100}%;background:var(--${olcu})"></i></div>`).join('')}</div>`;
-};
-const nabizCiz = (g, t) => {
-  const puan = k => topla(turdekiler(k, t), TURLER[t].puan), enCok = Math.max(1, ...g.map(puan));
-  return `<div class="nabiz" role="group" aria-label="Ayın günleri">${g.map(k => { const p = puan(k), var_ = turdekiler(k, t).length; return `<button data-git="${k}" class="${tarih(k).getDay() === 1 && k !== g[0] ? 'haftaBasi' : ''} ${var_ ? 'dolu' : ''} ${k > bugun ? 'gelecek' : ''} ${k === bugun ? 'bugun' : ''}" ${k > bugun ? 'disabled' : ''} aria-label="${uzunTarih(k)}" style="--r:var(--${t})"><i style="${var_ ? `height:${p ? Math.round(20 + 80 * p / enCok) : 50}%` : ''}"></i></button>`; }).join('')}</div>`;
-};
-const idmanSatiri = x => `<button class="satir idman" data-duzenle="${x.id}">${turSimge(x.hacim)}<span><strong>${esc(x.ne)}</strong>${x.not ? `<small>${esc(x.not)}</small>` : ''}</span><b>${x.skor || ''}</b></button>`;
-const kayitSatiri = x => { const T = TURLER[x.tur]; return `<button class="satir" data-duzenle="${x.id}"><span>${bicim(tarih(x.gun), { day: 'numeric', month: 'short' })}</span><span><strong>${esc(T.baslik(x))}</strong>${x.not ? esc(x.not) : ''}</span></button>`; };
-const altBaslik = ad => `<div class="altUst"><button class="yuvarlak" data-geri aria-label="Geri"><svg viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><h1>${ad}</h1>`;
-function altCiz() {
-  const t = sayfa, T = TURLER[t], s = tarih(bugun), g = ayGunleri(s.getFullYear(), s.getMonth()), l = g.flatMap(k => turdekiler(k, t));
-  let h = `${altBaslik(T.ad)}</div><p class="soluk">${T.ozet(l)}</p>${nabizCiz(g, t)}`;
-  if (T.grup && l.length) {
-    const o = {}; l.forEach(x => o[T.grup(x)] = (o[T.grup(x)] || 0) + T.puan(x)); const sirali = Object.entries(o).sort((p, q) => q[1] - p[1]);
-    h += `<h3>Para nereye gitti</h3>` + sirali.map(([ad, n]) => `<div class="cubuk" style="${renk(t)}"><span>${esc(ad)}</span><i style="width:${n / sirali[0][1] * 100}%"></i><strong>${T.birim(n)}</strong></div>`).join('');
-  }
-  h += bagCiz(t);
-  const son = kayitlar.filter(x => x.tur === t).sort((p, q) => q.gun.localeCompare(p.gun) || q.ts - p.ts).slice(0, 60);
-  if (son.length) h += `<h3>Son kayıtlar</h3>` + son.map(kayitSatiri).join('');
-  $('alt').innerHTML = h + `<button class="altEkle" data-ekle="${t}" style="${renk(t)}">${secili === bugun ? 'Bugüne' : uzunTarih(secili) + ' için'} ekle</button>`;
+/* Gider sayfasının gün kısmı: o günün harcamaları, altında ayın kategorilere dağılımı */
+const giderSatiri = x => `<button class="satir idman giderli" data-duzenle="${x.id}">${katSimge(x.kat)}<span><strong>${esc(x.not || x.kat)}</strong>${x.not ? `<small>${esc(x.kat)}</small>` : ''}</span><b>${eksi(x.tutar)} ₺</b></button>`;
+function giderCiz() {
+  const l = turdekiler(secili, 'gider'), d = tarih(haftaninGunu(haftaBasi(secili))), ay = ayGunleri(d.getFullYear(), d.getMonth()).flatMap(k => turdekiler(k, 'gider')), o = {};
+  for (const x of ay) o[x.kat] = (o[x.kat] || 0) + x.tutar; const sirali = Object.entries(o).sort((p, q) => q[1] - p[1]);
+  $('gunListe').innerHTML = (l.map(giderSatiri).join('') || '<p class="soluk">Bu gün harcama yok.</p>') + (l.length > 1 ? `<p class="gunToplam"><span>Toplam</span><b>${eksi(topla(l, x => x.tutar))} ₺</b></p>` : '')
+    + (sirali.length ? `<h3>${buyukHarf(bicim(d, { month: 'long' }))} ayında nereye gitti</h3>` + sirali.map(([k, n]) => `<div class="cubuk" style="${renk('gider')}"><span>${katSimge(k)}${esc(k)}</span><i style="width:${n / sirali[0][1] * 100}%"></i><strong>${para(Math.round(n))}</strong></div>`).join('') : '');
 }
-
+const idmanSatiri = x => `<button class="satir idman" data-duzenle="${x.id}">${turSimge(x.hacim)}<span><strong>${esc(x.ne)}</strong>${x.not ? `<small>${esc(x.not)}</small>` : ''}</span><b>${x.skor || ''}</b></button>`;
+const altBaslik = ad => `<div class="altUst"><button class="yuvarlak" data-geri aria-label="Geri"><svg viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><h1>${ad}</h1>`;
 /* Puan seçici: bir çizgi, üstünde 1'den 10'a sayılar. Dokun ya da kaydır, bırakınca kaydolur. */
 const puanSecici = (v, tur, ad) => `<div class="puanla ${v ? 'var' : ''}" role="slider" tabindex="0" aria-label="${ad}" aria-valuemin="1" aria-valuemax="10" ${v ? `aria-valuenow="${v}"` : ''} data-deger="${v || ''}" style="${renk(tur)};--n:${v || 1}"><div>${Array.from({ length: 10 }, (_, i) => `<i class="${v === i + 1 ? 'dolu' : ''}">${i + 1}</i>`).join('')}</div></div>`;
 const puanGoster = (e, v) => {
@@ -407,37 +431,54 @@ const halkaYaz = v => { const h = $('puanHalka'); if (h) { h.textContent = v || 
 const kayitliPuan = () => turdekiler(secili, 'diyet').at(-1)?.skor || 0;
 let geriTusu = null; // Android geri tuşu (ve Esc) açık kapsülü kapatsın, sayfadan çıkmasın
 function popKapat(geri) {
-  const p = $('puanPop'), h = $('puanHalka'); if (!p) return; geriTusu?.destroy(); geriTusu = null; if (geri) halkaYaz(kayitliPuan());
-  const son = () => { p.remove(); if (h) h.style.opacity = ''; };
-  p.removeAttribute('id'); p.classList.add('kapaniyor');
-  if (!h?.isConnected || sakin.matches) return son();
-  // Kapsül geri toplanıp yeniden halka olur
-  p.animate([{ width: p.style.width, height: '84px', top: p.style.top }, { width: '104px', height: '104px', top: p.dataset.ust + 'px' }], { duration: 230, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.then(son, son);
+  const p = $('puanPop'), h = popKaynak; if (!p) return; geriTusu?.destroy(); geriTusu = null; if (geri) halkaYaz(kayitliPuan());
+  const son = () => { p.remove(); if (h) h.style.opacity = ''; }, k = p.kaynak;
+  p.removeAttribute('id'); p.classList.add('kapaniyor'); $('popAlt')?.remove();
+  if (popDurum) { const d = popDurum; popDurum = null; clearTimeout(taslakZ); if (d.degisti) { sira = sira.then(() => diyetYaz(d)); sira.then(yenile); } }
+  if (sakin.matches || (h && !h.isConnected && sayfa !== 'bugun')) return son();
+  // Kapsül geri toplanıp açıldığı yere döner
+  const o = { left: p.style.left, top: p.style.top, width: p.style.width, height: '84px' };
+  p.animate([o, { left: k.left + 'px', top: k.top + 'px', width: k.width + 'px', height: k.height + 'px' }], { duration: 230, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.then(son, son);
 }
-function popAc() {
+/* Kaynak: diyet sayfasındaki halka (sağa uzar) ya da ana ekrandaki puan yuvarlağı (sola uzar) */
+let popKaynak = null, popDurum = null;
+function popAc(h) {
   if ($('puanPop')) return $('puanPop').firstChild;
-  const p = document.createElement('div'), h = $('puanHalka'), q = h.getBoundingClientRect(), g = $('gunListe').getBoundingClientRect(), en = g.width - 2 * (q.left - g.left);
-  p.id = 'puanPop'; p.className = 'kapsul'; p.dataset.ust = q.top; p.innerHTML = puanSecici(kayitliPuan(), 'diyet', 'Günün puanı');
+  const ev = h.id === 'diyetKapsul', q = h.getBoundingClientRect(), g = $(ev ? 'kartlar' : 'gunListe').getBoundingClientRect(), sol = ev ? g.left : q.left, en = ev ? g.width : g.width - 2 * (q.left - g.left), ust = ev ? g.top : q.top + (q.height - 84) / 2;
+  const p = document.createElement('div'); popKaynak = h; popDurum = ev ? { gun: secili, skor: kayitliPuan() || null, not: turdekiler(secili, 'diyet').at(-1)?.not || '' } : null;
+  p.id = 'puanPop'; p.className = 'kapsul'; p.kaynak = q; p.innerHTML = puanSecici(kayitliPuan(), 'diyet', 'Günün puanı');
   p.firstChild.insertAdjacentHTML('beforeend', '<b class="balon"></b>'); p.firstChild.append(p.querySelector('.puanla > div')); // sayılar son çocuk kalmalı
-  Object.assign(p.style, { left: q.left + 'px', width: en + 'px', top: q.top + 10 + 'px' });
-  document.body.append(p); h.style.opacity = 0;
-  try { geriTusu = new CloseWatcher(); geriTusu.onclose = () => { geriTusu = null; popKapat(true); }; } catch {} puanGoster(p.firstChild, kayitliPuan());
+  Object.assign(p.style, { left: sol + 'px', width: en + 'px', top: ust + 'px', transformOrigin: ev ? 'calc(100% - 32px) 50%' : '52px 50%' });
+  document.body.append(p); h.style.opacity = 0; puanGoster(p.firstChild, kayitliPuan());
+  try { geriTusu = new CloseWatcher(); geriTusu.onclose = () => { geriTusu = null; popKapat(true); }; } catch {}
   if (!sakin.matches) {
+    const bas = { left: q.left + 'px', width: q.width + 'px', height: q.height + 'px', top: q.top + 'px' };
     p.animate([
-      { width: '104px', height: '104px', top: q.top + 'px', transform: 'scale(1)', easing: 'cubic-bezier(.2,.8,.4,1)' },
-      { width: '104px', height: '104px', top: q.top + 'px', transform: 'scale(1.14)', offset: .32, easing: 'cubic-bezier(.3,.9,.3,1.15)' },
-      { width: en + 'px', height: '84px', top: q.top + 10 + 'px', transform: 'scale(1)' }], { duration: 420 });
+      { ...bas, transform: 'scale(1)', easing: 'cubic-bezier(.2,.8,.4,1)' }, { ...bas, transform: 'scale(1.12)', offset: .32, easing: 'cubic-bezier(.3,.9,.3,1.15)' },
+      { left: sol + 'px', width: en + 'px', height: '84px', top: ust + 'px', transform: 'scale(1)' }], { duration: 420 });
     p.firstChild.animate([{ opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: 1 }], { duration: 420 });
   }
+  if (ev) popNotAc();
   return p.firstChild;
 }
+// Ana ekranda kapsülle birlikte altında not kağıdı da açılır: önce not, sonra puan; puan verilince kaydolup kapanır
+function popNotAc() {
+  const p = $('puanPop'); if (!p || !popDurum || $('popAlt')) return;
+  const a = document.createElement('div'); a.id = 'popAlt'; Object.assign(a.style, { left: p.style.left, width: p.style.width, top: parseFloat(p.style.top) + 98 + 'px' });
+  a.innerHTML = `<div class="notKagit"><textarea id="popNot" aria-label="Günün notu" placeholder="Ne yedin, nasıl geçti?">${esc(popDurum.not)}</textarea></div>`;
+  document.body.append(a); if (!sakin.matches) a.animate([{ transform: 'translateY(-24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  const n = $('popNot'), yaz = v => { p.classList.toggle('yazi', v); a.classList.toggle('yazi', v); };
+  n.addEventListener('input', () => { if (popDurum) { popDurum.not = n.value; popDurum.degisti = true; clearTimeout(taslakZ); taslakZ = setTimeout(() => { if (popDurum?.degisti) { const d = { ...popDurum }; popDurum.yazildi = true; sira = sira.then(() => diyetYaz(d)); } }, 500); } });
+  n.addEventListener('focus', () => yaz(true)); n.addEventListener('blur', () => yaz(false));
+}
 document.addEventListener('pointerdown', e => {
-  const h = e.target.closest?.('#puanHalka');
-  if (h && !e.button && !puanTut) { const p = popAc(); puanTut = { e: p, eski: p.dataset.deger, halka: h, x0: e.clientX, alt: h.getBoundingClientRect().bottom + 110 }; try { h.setPointerCapture(e.pointerId); } catch {} p.classList.add('tutuk'); titre(); }
-  else if ($('puanPop') && !e.target.closest?.('#puanPop')) popKapat(true);
+  const h = e.target.closest?.('#puanHalka,#diyetKapsul');
+  if (h && !e.button && !puanTut) { const p = popAc(h); puanTut = { e: p, eski: p.dataset.deger, halka: h, x0: e.clientX, alt: h.getBoundingClientRect().bottom + 110 }; try { h.setPointerCapture(e.pointerId); } catch {} p.classList.add('tutuk'); titre(); }
+  else if ($('puanPop') && !e.target.closest?.('#puanPop,#popAlt')) popKapat(true);
 }, true);
 // Taslak sayfa açık kaldıkça durur: puan kaydedilirken yazılan yazı puanı ezmesin
 const diyetPuanla = async v => {
+  if (popDurum) { popDurum.skor = v; popDurum.degisti = true; return popKapat(); } // ana ekran: kapanırken kaydeder
   taslakAl().skor = v; await diyetSakla(); if (sayfa !== 'diyet') return; popKapat(degisti); if (!degisti) halkaYaz(v);
   if (!degisti && !sakin.matches) $('puanHalka')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 260 });
 };
@@ -458,9 +499,10 @@ let evAcik = false; // takvimi açık olan sayfa
 function yenile() {
   if (tutuyor) birak(true);
   gruplandir(); const ev = TAKVIMLI.includes(sayfa); document.body.dataset.sayfa = sayfa;
-  if (sayfa !== 'diyet') popKapat();
+  if (evAcik && evAcik !== sayfa) popKapat();
   $('ev').hidden = !ev; $('alt').hidden = ev;
-  ev ? bugunCiz(evAcik !== sayfa) : BIRIM[sayfa] ? birimCiz() : altCiz();
+  if (evAcik !== 'bugun') yaziciBoy = 0; // ana ekrana dönünce fiş yeniden çıkar
+  ev ? bugunCiz(evAcik !== sayfa) : birimCiz();
   evAcik = ev && sayfa; $('alt').classList.toggle('tam', !!BIRIM[sayfa]);
 }
 let gecmis = [];
@@ -503,9 +545,17 @@ function rutinler() {
   return l.filter(o => o.hacim || !l.some(q => q.hacim && q.ne.toLocaleLowerCase('tr') === o.ne.toLocaleLowerCase('tr'))).sort((a, b) => b.n - a.n || a.sira - b.sira);
 }
 let idmanSecim = null, adimSimdi = '';
-const idmanAc = () => { idmanAdim(rutinler().length ? 'liste' : 'yeni', null, true); $('idmanD').showModal(); if (adimSimdi === 'yeni') $('rutinAd').focus(); };
+const idmanAc = () => {
+  const d = $('idmanD'), k = sayfa === 'bugun' && $('sporKart')?.getBoundingClientRect(), g = k && $('kartlar').getBoundingClientRect();
+  d.classList.toggle('karttan', !!k); d.style.cssText = k ? `--ust:${k.top}px;--sol:${g.left}px;--en:${g.width}px` : '';
+  idmanAdim(rutinler().length ? 'liste' : 'yeni', null, true); d.showModal();
+  if (k && !sakin.matches) { // kart yerinden büyür, içindekiler sonra belirir
+    const b = d.offsetHeight, u = d.offsetTop;
+    d.animate([{ top: k.top + 'px', width: k.width + 'px', height: k.height + 'px' }, { top: k.top + 'px', width: k.width + 'px', height: k.height + 'px', transform: 'scale(1.03)', offset: .25 }, { top: u + 'px', width: g.width + 'px', height: b + 'px', transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.3,.9,.3,1.1)' });
+    for (const o of d.children) o.animate([{ opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: 1 }], { duration: 340 });
+  } if (adimSimdi === 'yeni') $('rutinAd').focus(); };
 function idmanAdim(adim, x, ilk) {
-  const l = rutinler(), gun = secili === bugun ? 'bugün' : uzunTarih(secili), geri = adimSimdi && adim === 'liste'; adimSimdi = adim; idmanSecim = x || null;
+  const l = rutinler(), gun = secili === bugun ? 'bugün' : uzunTarih(secili), geri = adimSimdi && adim === 'liste'; adimSimdi = adim; idmanSecim = x || null; $('idmanD').classList.toggle('yazi', adim === 'yeni');
   $('rutinKaldir').hidden = adim !== 'puan';
   $('idmanGeri').hidden = adim === 'liste' || !l.length;
   $('idmanBaslik').innerHTML = adim === 'puan' ? `<small>${turSimge(x.hacim)}${esc(x.hacim)}</small><span>${esc(x.ne)}</span>` : adim === 'yeni' ? 'Yeni idman' : `İdman <small>${gun}</small>`;
@@ -537,11 +587,36 @@ $('idmanD').addEventListener('submit', async e => {
 $('idmanD').addEventListener('cancel', e => { if (e.cancelable && adimSimdi !== 'liste' && rutinler().length) { e.preventDefault(); idmanAdim('liste'); } });
 $('idmanD').addEventListener('close', () => { adimSimdi = ''; idmanSecim = null; $('idmanIci').innerHTML = ''; });
 
-/* ───────── Kayıt formu ───────── */
+/* ───────── Harcama yazma: tutarı yaz, kategoriye dokun, kaydolsun ───────── */
+let harcama = null;
+function harcamaAc(x) {
+  harcama = { x, gun: x?.gun ?? secili };
+  $('harcamaBaslik').innerHTML = `Harcama <small>${harcama.gun === bugun ? 'bugün' : uzunTarih(harcama.gun)}</small>`; $('harcamaSil').hidden = !x;
+  $('harcamaIci').innerHTML = `<form id="harcamaForm" novalidate><label class="tutar"><input id="h-tutar" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="Tutar" value="${x ? String(x.tutar).replace('.', ',') : ''}"><span>₺</span></label>
+    <input id="h-not" autocomplete="off" enterkeyhint="done" aria-label="Not" placeholder="Not (istersen)" value="${esc(x?.not)}"><p class="hata" id="harcamaHata" role="alert" hidden></p>
+    <div class="etiketler" role="group" aria-label="Kategori">${kategoriler().map(k => `<button type="button" data-kat="${esc(k)}" aria-pressed="${x?.kat === k}">${katSimge(k)}<span>${esc(k)}</span></button>`).join('')}<button type="button" id="yeniKat" aria-label="Yeni kategori"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <input id="katAd" autocomplete="off" enterkeyhint="done" aria-label="Yeni kategorinin adı" placeholder="Yeni kategorinin adı"><button hidden></button></form>`.replace('<input id="katAd"', '<div id="katYeni" hidden><input id="katAd"').replace('kategorinin adı"><button hidden>', 'kategorinin adı"></div><button hidden>');
+  $('harcamaD').showModal(); $('h-tutar').focus();
+}
+async function harcamaKaydet(kat) {
+  if (!harcama) return; const h = harcama, tutar = sayiOku($('h-tutar').value), hata = m => { $('harcamaHata').textContent = m; $('harcamaHata').hidden = false; };
+  if (!(tutar > 0)) { hata('Önce tutarı yaz.'); return $('h-tutar').focus(); } if (!kat) return hata('Kategori seç, kaydolsun.');
+  for (const b of $('harcamaIci').querySelectorAll('[data-kat]')) b.setAttribute('aria-pressed', b.dataset.kat === kat); harcama = null; basiliyor = !h.x;
+  try { await kaydet({ ...h.x, id: h.x?.id ?? yeniId(), gun: h.gun, ts: h.x?.ts ?? Date.now(), tur: 'gider', tutar, kat, not: $('h-not').value.trim() }); setTimeout(() => $('harcamaD').close(), sakin.matches ? 0 : 140); }
+  catch { harcama = h; hata('Kaydedilemedi. Telefonda boş yer olup olmadığına bak.'); }
+}
+$('harcamaD').addEventListener('submit', e => {
+  e.preventDefault(); const ad = $('katYeni').hidden ? '' : $('katAd').value.trim(), ayni = ad && kategoriler().find(k => k.toLocaleLowerCase('tr') === ad.toLocaleLowerCase('tr'));
+  harcamaKaydet(ayni || (ad && buyukHarf(ad)) || harcama?.x?.kat);
+});
+$('harcamaD').addEventListener('input', () => { $('harcamaHata').hidden = true; });
+$('harcamaD').addEventListener('close', () => { harcama = null; $('harcamaIci').innerHTML = ''; });
+
+/* ───────── Kayıt formu (idman düzenleme) ───────── */
 let formDurum = null;
 function formAc(tur, x) {
   const T = TURLER[tur], gun = x?.gun ?? secili; formDurum = { tur, x, gun, secim: {} };
-  $('formBaslik').innerHTML = `${{ gider: 'Harcama', spor: 'İdman' }[tur]} <small>${gunAdi(gun) === 'Bugün' ? 'bugün' : uzunTarih(gun)}</small>`;
+  $('formBaslik').innerHTML = `İdman <small>${gunAdi(gun) === 'Bugün' ? 'bugün' : uzunTarih(gun)}</small>`;
   $('form').innerHTML = T.alanlar.map(f => {
     const v = x?.[f.k];
     if (f.tip === 'secim') { formDurum.secim[f.k] = v ?? (f.zorunlu ? undefined : f.sec[0]); return `<div><strong>${f.ad}</strong><div class="secenek" data-alan="${f.k}">${(v != null && !f.sec.includes(v) ? [v, ...f.sec] : f.sec).map(s => `<button type="button" data-secenek="${esc(s)}" aria-pressed="${s === formDurum.secim[f.k]}">${esc(s)}</button>`).join('')}</div></div>`; }
@@ -596,7 +671,7 @@ let klasor = null, izin = null, cihaz = '', yedekZ, yaziliyor = null, bekleyen =
 const onizleme = self !== top;
 const paket = () => ({ uygulama: 'gunler', surum: 1, zaman: Date.now(), kayitlar });
 const paketGecerli = p => p?.uygulama === 'gunler' && Array.isArray(p.kayitlar) && p.kayitlar.every(x => typeof x.id === 'string' && /^\w+$/.test(x.id) && /^\d{4}-\d\d-\d\d$/.test(x.gun) && Object.hasOwn(TURLER, x.tur)
-  && (x.tur !== 'spor' || (typeof x.ne === 'string' && (x.dk > 0 || (Number.isInteger(x.skor) && x.skor > 0 && x.skor <= 10)))) && (x.tur !== 'diyet' || x.skor == null || (Number.isInteger(x.skor) && x.skor > 0 && x.skor <= 10)) && (x.tur !== 'rutin' || typeof x.ne === 'string') && (x.tur !== 'gider' || x.tutar > 0) && (x.tur !== 'dusunce' || typeof x.metin === 'string'));
+  && (x.tur !== 'spor' || (typeof x.ne === 'string' && (x.dk > 0 || (Number.isInteger(x.skor) && x.skor > 0 && x.skor <= 10)))) && (x.tur !== 'diyet' || x.skor == null || (Number.isInteger(x.skor) && x.skor > 0 && x.skor <= 10)) && (x.tur !== 'rutin' || typeof x.ne === 'string') && (x.tur !== 'gider' || (x.tutar > 0 && typeof x.kat === 'string')) && (x.tur !== 'dusunce' || typeof x.metin === 'string'));
 const dosyaYaz = async (kls, ad, icerik) => { const h = await kls.getFileHandle(ad, { create: true }), w = await h.createWritable(); await w.write(icerik); await w.close(); };
 let sonYedek = 0, sonDegisim = 0;
 const yedekPlanla = () => { sonDegisim = Date.now(); ayarYaz('sonDegisim', sonDegisim).catch(() => {}); clearTimeout(yedekZ); yedekZ = setTimeout(() => yedekle().catch(() => {}), 1500); };
@@ -685,16 +760,19 @@ document.addEventListener('click', async e => {
   else if (d.ay) { bakilan = new Date(...d.ay.split('-').map(Number), 1); sayfaAc('ay'); }
   else if (d.kay) { const e = $('birim'); e.scrollTo({ left: e.clientWidth * (1 + Number(d.kay)), behavior: sakin.matches ? 'instant' : 'smooth' }); }
   else if (d.git) { secili = d.git; sayfaAc(gecmis.findLast(t => t !== 'bugun' && TAKVIMLI.includes(t)) || 'bugun'); }
-  else if (d.sayfa) sayfaAc(d.sayfa);
-  else if (d.ekle) d.ekle === 'spor' ? idmanAc() : formAc(d.ekle);
+  else if (d.sayfa) { popKapat(); sayfaAc(d.sayfa); }
+  else if (d.ekle) d.ekle === 'spor' ? idmanAc() : harcamaAc();
+  else if (d.kat) harcamaKaydet(d.kat);
+  else if (b.id === 'yeniKat') { $('katYeni').hidden = false; $('katAd').focus(); $('katYeni').scrollIntoView({ block: 'nearest' }); }
+  else if (b.id === 'harcamaSil') { const x = harcama.x; $('harcamaD').close(); await sil(x); }
   else if (d.rutin) { const x = rutinler()[Number(d.rutin)]; x.hacim ? idmanAdim('puan', x) : idmanAdim('yeni', x); }
   else if (d.adim) idmanAdim(d.adim);
   else if (b.id === 'rutinKaldir') rutinKaldir();
   else if (d.hacim) { for (const q of b.parentNode.children) q.setAttribute('aria-pressed', q === b); $('rutinHata').hidden = true; }
   else if (b.id === 'diyetSil') { await diyetSakla(); const x = turdekiler(secili, 'diyet').at(-1); if (x) await sil(x); }
-  else if (b.id === 'puanHalka' && !e.detail) popAc().focus(); // klavye
+  else if ((b.id === 'puanHalka' || b.id === 'diyetKapsul') && !e.detail) popAc(b).focus(); // klavye
   else if (d.secenek) { const g = b.parentNode; formDurum.secim[g.dataset.alan] = d.secenek; for (const q of g.children) q.setAttribute('aria-pressed', q === b); if (formDurum.secim.skor) setTimeout(() => formDurum && $('form').requestSubmit(), 180); }
-  else if (d.duzenle) { const x = kayitlar.find(k => k.id === d.duzenle); formAc(x.tur, x); }
+  else if (d.duzenle) { const x = kayitlar.find(k => k.id === d.duzenle); x.tur === 'gider' ? harcamaAc(x) : formAc(x.tur, x); }
   else if (b.id === 'formSil') { const { x } = formDurum; $('formD').close(); await sil(x); }
   else if ('kapat' in d) b.closest('dialog').close();
 });
