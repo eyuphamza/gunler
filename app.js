@@ -279,7 +279,14 @@ async function yapDuzenBitir() {
 $('yapListe').addEventListener('keydown', e => { if (e.target.id === 'yapDuzen' && e.key === 'Enter') { e.preventDefault(); yapDuzenBitir(); } });
 $('yapListe').addEventListener('focusout', e => { if (e.target.id === 'yapDuzen' && !e.relatedTarget?.closest?.('[data-yapsil]')) yapDuzenBitir(); });
 // Klavye açıkken takvim toplanır, yazılan satır görünür kalır
-$('yapilacak').addEventListener('focusin', e => { if (e.target.matches('textarea')) document.body.classList.add('yaziyor'); });
+// Yazarken takvim ile fiş çekilir, yer işlere kalır. Klavye geri tuşuyla kapanırsa (odak kalır, ekran uzar) her şey yerine döner.
+let klavyeBoy = 0, klavyeEn = 0;
+$('yapForm').firstElementChild.addEventListener('mousedown', e => e.preventDefault());
+addEventListener('resize', () => {
+  if (!document.body.classList.contains('yaziyor')) return; if (innerWidth !== klavyeEn) { klavyeEn = innerWidth; klavyeBoy = innerHeight; return; }
+  if (innerHeight > klavyeBoy + 120) document.activeElement?.blur?.(); else klavyeBoy = Math.min(klavyeBoy, innerHeight);
+});
+$('yapilacak').addEventListener('focusin', e => { if (e.target.matches('textarea')) { if (!document.body.classList.contains('yaziyor')) { klavyeBoy = innerHeight; klavyeEn = innerWidth; } document.body.classList.add('yaziyor'); } });
 $('yapilacak').addEventListener('focusout', e => { if (e.target.matches('textarea')) document.body.classList.remove('yaziyor'); });
 async function yapTik(id) {
   const x = yapBul(id), g = x?.bitti || bugun, vardi = isGunleri.get(g); if (!x) return; titre();
@@ -292,7 +299,7 @@ async function yapTik(id) {
 /* Ana ekranda gün özetini sağa sola kaydırınca önceki ya da sonraki güne geçilir */
 { const E = $('ev'), oynayan = () => [$('ozetBaslik'), $('kartlar'), $('yapilacak')]; let t = null, yut = false;
   const yer = e => { const dx = e.clientX - t.x; return dx < 0 && secili >= bugun ? dx * .22 : dx; }; // yarın yok, direnir
-  E.addEventListener('pointerdown', e => { yut = false; if (t || e.button || sayfa !== 'bugun' || e.target.closest('header,#takvim,#kaydirac,#diyetKapsul,input')) return; t = { x: e.clientX, y: e.clientY, an: performance.now(), id: e.pointerId }; });
+  E.addEventListener('pointerdown', e => { yut = false; if (t || e.button || sayfa !== 'bugun' || e.target.closest('header,#takvim,#kaydirac,#diyetKapsul,textarea')) return; t = { x: e.clientX, y: e.clientY, an: performance.now(), id: e.pointerId }; });
   E.addEventListener('pointermove', e => {
     if (!t || e.pointerId !== t.id) return; const dx = e.clientX - t.x, dy = e.clientY - t.y;
     if (!t.acik) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { t = null; return; } if (Math.abs(dx) < 10) return; t.acik = yut = true; try { E.setPointerCapture(e.pointerId); } catch {} }
