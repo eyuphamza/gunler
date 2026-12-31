@@ -462,7 +462,6 @@ function yenile() {
   $('ev').hidden = !ev; $('alt').hidden = ev;
   ev ? bugunCiz(evAcik !== sayfa) : BIRIM[sayfa] ? birimCiz() : altCiz();
   evAcik = ev && sayfa; $('alt').classList.toggle('tam', !!BIRIM[sayfa]);
-  uyariCiz();
 }
 let gecmis = [];
 const yonlen = async () => {
@@ -489,11 +488,6 @@ $('alt').addEventListener('touchmove', e => {
 let tekerZ = 0;
 $('alt').addEventListener('wheel', e => { if (!e.ctrlKey || !BIRIM[sayfa]) return; e.preventDefault(); if (Date.now() - tekerZ < 500 || Math.abs(e.deltaY) < 2) return; tekerZ = Date.now(); yakinlas(e.deltaY > 0 ? -1 : 1, e.clientX, e.clientY); }, { passive: false });
 addEventListener('hashchange', yonlen);
-function uyariCiz() {
-  const u = $('uyari'); u.hidden = false;
-  if (klasor && izin === 'prompt') u.innerHTML = 'Otomatik yedek duraklatıldı. <button id="izinVer">Klasör iznini yenile</button>';
-  else u.hidden = true;
-}
 
 /* ───────── İdman ekleme: rutin seç, nasıl geçtiğini söyle ─────────
    Rutinler geçmiş idmanlardan kendiliğinden oluşur (aynı ad ve tür tek rutindir), en çok yapılan başta. */
@@ -573,12 +567,12 @@ $('form').addEventListener('submit', async e => {
 });
 
 let bildirimZ;
-function bildir(m, geri) {
-  const k = $('bildirim'), b = k.querySelector('button'); k.firstChild.textContent = m; b.hidden = !geri;
+function bildir(m, geri, ad = 'Geri al', sure = 6000) {
+  const k = $('bildirim'), b = k.querySelector('button'); k.firstChild.textContent = m; b.hidden = !geri; b.textContent = ad;
   b.onclick = () => { k.hidden = true; geri?.(); };
   // Açık pencerenin üstünde görünmesi için içine taşınır
   ([...document.querySelectorAll('dialog[open]')].at(-1) || document.body).append(k); k.hidden = false;
-  clearTimeout(bildirimZ); bildirimZ = setTimeout(() => k.hidden = true, geri ? 6000 : 2500);
+  clearTimeout(bildirimZ); bildirimZ = setTimeout(() => k.hidden = true, geri ? sure : 2500);
 }
 
 // Bildirim sağa, sola ya da aşağı kaydırılınca hemen gider; az kaydırılırsa yerine döner
@@ -604,10 +598,11 @@ const paket = () => ({ uygulama: 'gunler', surum: 1, zaman: Date.now(), kayitlar
 const paketGecerli = p => p?.uygulama === 'gunler' && Array.isArray(p.kayitlar) && p.kayitlar.every(x => typeof x.id === 'string' && /^\w+$/.test(x.id) && /^\d{4}-\d\d-\d\d$/.test(x.gun) && Object.hasOwn(TURLER, x.tur)
   && (x.tur !== 'spor' || (typeof x.ne === 'string' && (x.dk > 0 || (Number.isInteger(x.skor) && x.skor > 0 && x.skor <= 10)))) && (x.tur !== 'diyet' || x.skor == null || (Number.isInteger(x.skor) && x.skor > 0 && x.skor <= 10)) && (x.tur !== 'rutin' || typeof x.ne === 'string') && (x.tur !== 'gider' || x.tutar > 0) && (x.tur !== 'dusunce' || typeof x.metin === 'string'));
 const dosyaYaz = async (kls, ad, icerik) => { const h = await kls.getFileHandle(ad, { create: true }), w = await h.createWritable(); await w.write(icerik); await w.close(); };
-const yedekPlanla = () => { clearTimeout(yedekZ); yedekZ = setTimeout(() => yedekle().catch(() => {}), 1500); };
+let sonYedek = 0, sonDegisim = 0;
+const yedekPlanla = () => { sonDegisim = Date.now(); ayarYaz('sonDegisim', sonDegisim).catch(() => {}); clearTimeout(yedekZ); yedekZ = setTimeout(() => yedekle().catch(() => {}), 1500); };
 async function yedekle() {
   if (!klasor || bekleyen || !kayitlar.length) return false;
-  izin = await klasor.queryPermission({ mode: 'readwrite' }); if (izin !== 'granted') { uyariCiz(); return false; }
+  izin = await klasor.queryPermission({ mode: 'readwrite' }); if (izin !== 'granted') { return false; }
   while (yaziliyor) await yaziliyor.catch(() => {});
   yaziliyor = (async () => {
     const fk = await klasor.getDirectoryHandle('foto', { create: true }), var_ = new Set();
@@ -616,11 +611,19 @@ async function yedekle() {
     await dosyaYaz(klasor, `gunler-${bugun}-${cihaz}.json`, JSON.stringify(paket()));
     const eski = []; for await (const ad of klasor.keys()) if (new RegExp(`^gunler-\\d{4}-\\d\\d-\\d\\d-${cihaz}\\.json$`).test(ad)) eski.push(ad);
     for (const ad of eski.sort().slice(0, -14)) await klasor.removeEntry(ad);
-    await ayarYaz('sonYedek', Date.now());
+    await ayarYaz('sonYedek', sonYedek = Date.now());
   })();
   try { await yaziliyor; } catch (e) { bildir('Klasöre yedek yazılamadı. Ayarlardan klasörü yeniden seç.'); throw e; } finally { yaziliyor = null; }
   ayarCiz(); return true;
 }
+/* Android'de Chrome klasör iznini uygulama kapanınca sıfırlar. Her açılışta sormak yerine, yedeklenmemiş
+   kayıt varsa ve son yedek üç günü geçtiyse tek dokunuşluk bir hatırlatma çıkar. */
+const YEDEK_GUN = 3;
+const izinleYedekle = async () => { try { izin = await klasor.requestPermission({ mode: 'readwrite' }); if (izin === 'granted' && await yedekle()) bildir('Yedek yazıldı'); else bildir('Yedek alınmadı, izin verilmedi'); } catch {} };
+const yedekHatirlat = () => {
+  if (!klasor || izin === 'granted' || sonDegisim <= sonYedek || Date.now() - sonYedek < YEDEK_GUN * 864e5) return;
+  const g = Math.floor((Date.now() - sonYedek) / 864e5); bildir(sonYedek ? `${g} gündür yedek alınmadı` : 'Henüz yedek alınmadı', izinleYedekle, 'Yedekle', 12000);
+};
 async function klasordekiYedek(k) {
   let enYeni = null;
   for await (const [ad, h] of k.entries()) if (h.kind === 'file' && /^gunler-.*\.json$/.test(ad)) try { const p = JSON.parse(await (await h.getFile()).text()); if (paketGecerli(p) && (!enYeni || p.zaman > enYeni.zaman)) enYeni = p; } catch {}
@@ -640,8 +643,8 @@ async function ayarCiz() {
   const son = await ayarOku('sonYedek').catch(() => null);
   $('yedekDurum').textContent = onizleme ? 'Bu bir önizleme. Klasöre yedek ve dosya indirme, uygulamayı kendi adresinden açınca çalışır.'
     : !self.showDirectoryPicker ? 'Bu tarayıcı klasöre yazamıyor. Güncel Chrome kullan veya aşağıdan dosya indir.'
-    : klasor ? `"${klasor.name}" klasörüne otomatik yedekleniyor. ${son ? 'Son yedek: ' + bicim(son, { dateStyle: 'medium', timeStyle: 'short' }) : 'Henüz yedek yazılmadı.'}`
-    : 'Telefonda bir klasör seç. Her değişiklikten sonra oraya yedek yazılır ve son 14 günün yedeği saklanır.';
+    : klasor ? `"${klasor.name}" klasörüne yedekleniyor. ${izin === 'granted' ? '' : 'Chrome bu açılışta izin bekliyor, Şimdi yedekle deyince sorar. '}${son ? 'Son yedek: ' + bicim(son, { dateStyle: 'medium', timeStyle: 'short' }) : 'Henüz yedek yazılmadı.'}`
+    : 'Telefonda bir klasör seç. İzin açıkken her değişiklikten sonra oraya yedek yazılır, son 14 dosya saklanır.';
   $('klasorSec').textContent = klasor ? 'Klasörü değiştir' : 'Yedek klasörü seç'; $('klasorSec').disabled = onizleme || !self.showDirectoryPicker;
   $('klasorSec').style.opacity = $('klasorSec').disabled ? .4 : 1;
   $('simdiYedekle').hidden = !klasor; $('dosyaIndir').hidden = onizleme;
@@ -656,7 +659,7 @@ $('klasorSec').onclick = async () => {
 };
 $('soruYukle').onclick = async () => { const p = bekleyen; try { const fk = await klasor.getDirectoryHandle('foto', { create: true }); await geriYukle(p, async id => new Blob([await (await fk.getFileHandle(id + '.jpg')).getFile()], { type: 'image/jpeg' })); bekleyen = null; await yedekle(); } catch { bildir('Geri yükleme tamamlanamadı. Yeniden dene.'); } ayarCiz(); };
 $('soruAtla').onclick = () => { bekleyen = null; ayarCiz(); yedekle().catch(() => {}); };
-$('simdiYedekle').onclick = async () => { try { if (await klasor.requestPermission({ mode: 'readwrite' }) === 'granted' && await yedekle()) bildir('Yedek yazıldı'); else bildir(!kayitlar.length ? 'Henüz yedeklenecek kayıt yok' : 'Klasör izni verilmedi'); } catch {} uyariCiz(); };
+$('simdiYedekle').onclick = () => kayitlar.length ? izinleYedekle() : bildir('Henüz yedeklenecek kayıt yok');
 const b64 = b => new Promise((ok, ret) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ret; r.readAsDataURL(b); });
 $('dosyaIndir').onclick = async () => {
   if (!kayitlar.length) return bildir('Henüz yedeklenecek kayıt yok');
@@ -694,7 +697,6 @@ document.addEventListener('click', async e => {
   else if (d.duzenle) { const x = kayitlar.find(k => k.id === d.duzenle); formAc(x.tur, x); }
   else if (b.id === 'formSil') { const { x } = formDurum; $('formD').close(); await sil(x); }
   else if ('kapat' in d) b.closest('dialog').close();
-  else if (b.id === 'izinVer') { izin = await klasor.requestPermission({ mode: 'readwrite' }); uyariCiz(); if (izin === 'granted') yedekle().catch(() => {}); }
 });
 $('formD').addEventListener('close', () => { formDurum = null; $('form').innerHTML = ''; });
 $('buguneDon').onclick = () => { secili = bugun; seritCiz(); secimCiz(); haftayaGit(true); };
@@ -718,7 +720,8 @@ async function yukle() {
     klasor = await ayarOku('klasor') || null; cihaz = await ayarOku('cihaz');
     if (!cihaz) { cihaz = Math.random().toString(36).slice(2, 6); await ayarYaz('cihaz', cihaz); }
     izin = klasor ? await klasor.queryPermission({ mode: 'readwrite' }) : null;
-    await yukle();
+    sonYedek = await ayarOku('sonYedek') || 0; sonDegisim = await ayarOku('sonDegisim') || 0;
+    await yukle(); yedekHatirlat();
   } catch { await yonlen(); $('uyari').hidden = false; $('uyari').textContent = 'Bu pencerede veri saklanamıyor.'; }
   if (!onizleme && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
