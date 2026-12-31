@@ -26,6 +26,7 @@ const sayiOku = s => {
    alanlar: formda görünen girdiler, serit: haftalık sayfadaki kısa yazı, puan: günün ölçüsü.
    gizli: şimdilik ekranda yok, ama eski kayıtlar ve yedekler bozulmasın diye tanımlı */
 const TURLER = {
+  yapilacak: { ad: 'Yapılacak', gizli: 1 }, // metin ve bitti (bitirildiği gün, yoksa null)
   rutin: { ad: 'Rutin', gizli: 1 }, // idman ekleme listesindeki kalıp: ad ve tür. kaldirildi: listeden çıkarılmış
   foto: { ad: 'Fotoğraf', gizli: 1, ikon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>', yuz: () => '', puan: () => 1 },
   diyet: {
@@ -110,7 +111,7 @@ let sayfa = 'bugun', bugun = anahtar(new Date()), secili = bugun;
 
 const gruplandir = () => {
   gunler = new Map();
-  for (const x of kayitlar.filter(x => x.tur !== 'rutin').sort((a, b) => a.ts - b.ts)) gunler.has(x.gun) ? gunler.get(x.gun).push(x) : gunler.set(x.gun, [x]);
+  for (const x of kayitlar.filter(x => x.tur !== 'rutin' && x.tur !== 'yapilacak').sort((a, b) => a.ts - b.ts)) gunler.has(x.gun) ? gunler.get(x.gun).push(x) : gunler.set(x.gun, [x]);
 };
 const kaydet = async (x, blob, sessiz) => {
   await islem(['kayit', 'foto'], 'readwrite', t => { t.objectStore('kayit').put(x); if (blob) t.objectStore('foto').put(blob, x.id); });
@@ -149,7 +150,7 @@ const sayfacik = k => {
 // Diyet: dikey kart. Kartın kendisi geçmişi açar, alttaki yuvarlak puanı ve not kağıdını
 const diyetSilindir = () => {
   const n = turdekiler(secili, 'diyet').at(-1)?.skor;
-  return `<div class="silindir ${n ? 'dolu' : ''}" style="${renk('diyet')}"><button class="diyetAc" data-sayfa="diyet" aria-label="Diyet geçmişi">${ikon('diyet')}</button><button id="diyetKapsul" aria-label="${n ? `Diyet ${n} puan, değiştir` : 'Diyeti puanla'}">${n || '?'}</button></div>`;
+  return `<div class="silindir ${n ? 'dolu' : ''}" style="${renk('diyet')}"><button class="diyetAc" data-sayfa="diyet" aria-label="Diyet geçmişi"></button><button id="diyetKapsul" aria-label="${n ? `Diyet ${n} puan, değiştir` : 'Diyeti puanla'}">${n || '?'}</button></div>`;
 };
 // Spor kartı: kartın kendisi geçmişi açar, yalnız sol alttaki artı idman ekler
 const sporKare = () => {
@@ -243,15 +244,42 @@ function secimCiz() {
   if (sayfa === 'spor') { const l = turdekiler(secili, 'spor'); $('gunListe').innerHTML = l.map(idmanSatiri).join('') || '<p class="soluk">Bu gün idman yok.</p>'; return baslikCiz(); }
   if (sayfa === 'diyet') { diyetSakla(); diyetCiz(); return baslikCiz(); }
   if (sayfa === 'gider') { giderCiz(); return baslikCiz(); }
-  $('diyetYer').innerHTML = diyetSilindir(); $('sporYer').innerHTML = sporKare(); yaziciCiz();
+  $('diyetYer').innerHTML = diyetSilindir(); $('sporYer').innerHTML = sporKare(); yapCiz(); yaziciCiz();
   baslikCiz();
 }
 function bugunCiz(git) { seritCiz(git); secimCiz(); }
 
+/* Yapılacaklar: açık işler bitene kadar bugünde durur, tik atılan iş bitirildiği güne yazılır */
+let yapAcik = null; // düzenlenen iş
+function yapCiz(yeniId_) {
+  const hepsi = kayitlar.filter(x => x.tur === 'yapilacak').sort((a, b) => a.ts - b.ts), bg = secili === bugun;
+  const l = [...(bg ? hepsi.filter(x => !x.bitti) : []), ...hepsi.filter(x => x.bitti === secili)]; $('yapForm').hidden = !bg;
+  $('yapListe').innerHTML = l.map(x => `<li class="${x.bitti ? 'bitti' : ''} ${x.id === yeniId_ ? 'yeni' : ''}"><button class="kutu" data-tik="${x.id}" role="checkbox" aria-checked="${!!x.bitti}" aria-label="${esc(x.metin)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></button>${yapAcik === x.id
+    ? `<input id="yapDuzen" value="${esc(x.metin)}" enterkeyhint="done" autocomplete="off" aria-label="İşi düzenle"><button class="cop" data-yapsil="${x.id}" aria-label="İşi sil">${COP}</button>`
+    : `<button class="metin" data-yapac="${x.id}">${esc(x.metin)}</button>`}</li>`).join('');
+}
+const yapBul = id => kayitlar.find(x => x.id === id);
+const yapHata = () => bildir('Kaydedilemedi. Telefonda boş yer olup olmadığına bak.');
+$('yapForm').addEventListener('submit', async e => {
+  e.preventDefault(); const g = $('yapYeni'), metin = g.value.trim(); if (!metin) return g.blur(); g.value = '';
+  const x = { id: yeniId(), gun: bugun, ts: Date.now(), tur: 'yapilacak', metin, bitti: null };
+  try { await kaydet(x, null, true); yapCiz(x.id); $('yapListe').querySelector('.yeni')?.scrollIntoView({ block: 'nearest' }); } catch { g.value = metin; yapHata(); }
+});
+async function yapDuzenBitir() {
+  if (!yapAcik) return; const x = yapBul(yapAcik), metin = $('yapDuzen')?.value.trim(); yapAcik = null;
+  if (x && metin === '') return sil(x); if (x && metin && metin !== x.metin) try { await kaydet({ ...x, metin }, null, true); } catch { yapHata(); } yapCiz();
+}
+$('yapListe').addEventListener('keydown', e => { if (e.target.id === 'yapDuzen' && e.key === 'Enter') { e.preventDefault(); yapDuzenBitir(); } });
+$('yapListe').addEventListener('focusout', e => { if (e.target.id === 'yapDuzen' && !e.relatedTarget?.closest?.('[data-yapsil]')) yapDuzenBitir(); });
+// Klavye açıkken takvim toplanır, yazılan satır görünür kalır
+$('yapilacak').addEventListener('focusin', e => { if (e.target.matches('input')) document.body.classList.add('yaziyor'); });
+$('yapilacak').addEventListener('focusout', e => { if (e.target.matches('input')) document.body.classList.remove('yaziyor'); });
+async function yapTik(id) { const x = yapBul(id); if (!x) return; titre(); try { await kaydet({ ...x, bitti: x.bitti ? null : bugun }, null, true); } catch { yapHata(); } yapCiz(); }
+
 /* Ana ekranda gün özetini sağa sola kaydırınca önceki ya da sonraki güne geçilir */
-{ const E = $('ev'), oynayan = () => [$('ozetBaslik'), $('kartlar')]; let t = null, yut = false;
+{ const E = $('ev'), oynayan = () => [$('ozetBaslik'), $('kartlar'), $('yapilacak')]; let t = null, yut = false;
   const yer = e => { const dx = e.clientX - t.x; return dx < 0 && secili >= bugun ? dx * .22 : dx; }; // yarın yok, direnir
-  E.addEventListener('pointerdown', e => { yut = false; if (t || e.button || sayfa !== 'bugun' || e.target.closest('header,#takvim,#kaydirac,#diyetKapsul')) return; t = { x: e.clientX, y: e.clientY, an: performance.now(), id: e.pointerId }; });
+  E.addEventListener('pointerdown', e => { yut = false; if (t || e.button || sayfa !== 'bugun' || e.target.closest('header,#takvim,#kaydirac,#diyetKapsul,input')) return; t = { x: e.clientX, y: e.clientY, an: performance.now(), id: e.pointerId }; });
   E.addEventListener('pointermove', e => {
     if (!t || e.pointerId !== t.id) return; const dx = e.clientX - t.x, dy = e.clientY - t.y;
     if (!t.acik) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { t = null; return; } if (Math.abs(dx) < 10) return; t.acik = yut = true; try { E.setPointerCapture(e.pointerId); } catch {} }
@@ -671,7 +699,7 @@ let klasor = null, izin = null, cihaz = '', yedekZ, yaziliyor = null, bekleyen =
 const onizleme = self !== top;
 const paket = () => ({ uygulama: 'gunler', surum: 1, zaman: Date.now(), kayitlar });
 const paketGecerli = p => p?.uygulama === 'gunler' && Array.isArray(p.kayitlar) && p.kayitlar.every(x => typeof x.id === 'string' && /^\w+$/.test(x.id) && /^\d{4}-\d\d-\d\d$/.test(x.gun) && Object.hasOwn(TURLER, x.tur)
-  && (x.tur !== 'spor' || (typeof x.ne === 'string' && (x.dk > 0 || (Number.isInteger(x.skor) && x.skor > 0 && x.skor <= 10)))) && (x.tur !== 'diyet' || x.skor == null || (Number.isInteger(x.skor) && x.skor > 0 && x.skor <= 10)) && (x.tur !== 'rutin' || typeof x.ne === 'string') && (x.tur !== 'gider' || (x.tutar > 0 && typeof x.kat === 'string')) && (x.tur !== 'dusunce' || typeof x.metin === 'string'));
+  && (x.tur !== 'spor' || (typeof x.ne === 'string' && (x.dk > 0 || (Number.isInteger(x.skor) && x.skor > 0 && x.skor <= 10)))) && (x.tur !== 'diyet' || x.skor == null || (Number.isInteger(x.skor) && x.skor > 0 && x.skor <= 10)) && (x.tur !== 'rutin' || typeof x.ne === 'string') && (x.tur !== 'yapilacak' || typeof x.metin === 'string') && (x.tur !== 'gider' || (x.tutar > 0 && typeof x.kat === 'string')) && (x.tur !== 'dusunce' || typeof x.metin === 'string'));
 const dosyaYaz = async (kls, ad, icerik) => { const h = await kls.getFileHandle(ad, { create: true }), w = await h.createWritable(); await w.write(icerik); await w.close(); };
 let sonYedek = 0, sonDegisim = 0;
 const yedekPlanla = () => { sonDegisim = Date.now(); ayarYaz('sonDegisim', sonDegisim).catch(() => {}); clearTimeout(yedekZ); yedekZ = setTimeout(() => yedekle().catch(() => {}), 1500); };
@@ -762,6 +790,9 @@ document.addEventListener('click', async e => {
   else if (d.git) { secili = d.git; sayfaAc(gecmis.findLast(t => t !== 'bugun' && TAKVIMLI.includes(t)) || 'bugun'); }
   else if (d.sayfa) { popKapat(); sayfaAc(d.sayfa); }
   else if (d.ekle) d.ekle === 'spor' ? idmanAc() : harcamaAc();
+  else if (d.tik) yapTik(d.tik);
+  else if (d.yapac) { yapAcik = d.yapac; yapCiz(); const g = $('yapDuzen'); g.focus(); g.setSelectionRange(g.value.length, g.value.length); }
+  else if (d.yapsil) { yapAcik = null; await sil(yapBul(d.yapsil)); }
   else if (d.kat) harcamaKaydet(d.kat);
   else if (b.id === 'yeniKat') { $('katYeni').hidden = false; $('katAd').focus(); $('katYeni').scrollIntoView({ block: 'nearest' }); }
   else if (b.id === 'harcamaSil') { const x = harcama.x; $('harcamaD').close(); await sil(x); }
