@@ -73,9 +73,8 @@ small{font-weight:500;color:var(--soluk);letter-spacing:0}
 .bant small{font-size:11px;font-weight:700;color:inherit}.bant span:not(:last-child){max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bant[style]{background:var(--r);color:var(--ri)}.secili .bant{font-size:14px}.gelecek .bant{visibility:hidden}
 .ozetUst{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:0 4px;margin:2px 0 12px;flex:none;border-bottom:1px solid var(--cizgi)}
-/* Solda satır boyunca spor, sağ uçta dikey diyet kapsülü */
-#kartlar{flex:none;display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:12px;height:clamp(128px,18dvh,156px)}
-#sporYer,#diyetYer{height:100%}
+/* Beden kartı satırı kaplar, diyet kapsülü sağ ucunda içindedir */
+#kartlar{flex:none;height:clamp(134px,18.5dvh,160px)}
 /* Diyet silindiri */
 /* Gider kağıdı: alt kenarı tırtıklı */
 /* Spor karesi */
@@ -93,7 +92,9 @@ small{font-weight:500;color:var(--soluk);letter-spacing:0}
 .cizgi{flex:none;display:flex;align-items:center;gap:5px;height:9px;margin-top:-1px;font-size:13px;font-weight:700;line-height:1}.cizgi::after{content:"";flex:1;height:1px;background:currentColor}
 .fisToplam{flex:none;display:flex;justify-content:space-between;align-items:baseline;font-size:14px;line-height:1.3;font-weight:500;font-variant-numeric:tabular-nums}.fisToplam b{font-size:14px}
 #fis.bos{min-height:calc(48px + env(safe-area-inset-bottom,0px));align-items:center;justify-content:center;padding:10px 0 calc(6px + env(safe-area-inset-bottom,0px))}#fis.bos svg{width:20px;height:20px;opacity:.55}
-#fis ul{list-style:none;margin:0;padding:0;min-height:0;overflow-y:auto;font-size:16px;line-height:1.6;font-variant-numeric:tabular-nums}
+/* En çok 5 satır görünür, eskiler yukarıda kalır ve içinde kaydırılır; yukarıda satır varsa üst kenar hafif solar */
+#fis ul.ustVar{-webkit-mask:linear-gradient(#0005,#000 24px);mask:linear-gradient(#0005,#000 24px)}
+#fis ul{list-style:none;margin:0;padding:0;min-height:0;max-height:8em;overflow-y:auto;font-size:16px;line-height:1.6;font-variant-numeric:tabular-nums}
 #fis li{display:flex;justify-content:space-between;gap:10px;font-weight:500}#fis li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#fis b{font-weight:800;flex:none}
 .altEkle{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));min-height:48px;padding:0 24px;border-radius:24px;background:var(--r);color:var(--ri);font-weight:700;z-index:2}
 #uyari{color:var(--soluk);font-size:14px;text-align:center;padding:6px 0 0}
@@ -182,8 +183,8 @@ textarea.tek{display:block;min-height:48px;resize:none;overflow:hidden;white-spa
 .idman .yog{color:light-dark(#d23411,#ff7d5f)}.idman b{font-size:22px;font-weight:800}
 .b-gider{white-space:nowrap;letter-spacing:-.02em}
 @media(max-width:385px){.sayfacik:not(.secili) .b-gider{font-size:11px;letter-spacing:-.04em}}
-/* Spor ve diyet, ana ekranın takvimini kullanır */
-[data-sayfa=bugun] .altta,body:not([data-sayfa=spor]) .sporda,body:not([data-sayfa=gider]) .giderde{display:none}
+/* Beden ve gider, ana ekranın takvimini kullanır */
+[data-sayfa=bugun] .altta,body:not([data-sayfa=beden]) .bedenEkle,body:not([data-sayfa=gider]) .giderde{display:none}
 body:not([data-sayfa=bugun]) :is(#kartlar,#yazici,#yapilacak,#ayarAc){display:none}
 body:not([data-sayfa=bugun]) header{flex-wrap:wrap;gap:0 10px;padding:0 4px}
 header .altta.yuvarlak{background:none;width:40px;min-height:44px;margin-left:-8px}
@@ -192,21 +193,16 @@ body:not([data-sayfa=bugun]) #ayAdi{margin:0;padding:0;min-height:40px;font-size
 body:not([data-sayfa=bugun]) #ayAdi small{font-size:18px}
 #ayAdi .sayac{margin-left:8px}
 #gunListe{flex:1;min-height:0;overflow-y:auto;padding:0 0 80px}#gunListe .soluk{padding:0 4px}
-#parcalar .noktalar{display:flex;justify-content:center;gap:1px;padding:0 5px;height:22px;align-items:center}
+#parcalar .noktalar{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:0 5px;height:22px}#parcalar .noktalar span{flex:none;display:flex;justify-content:center;gap:1px;line-height:0}
 .noktalar i{flex:0 1 9.5px;aspect-ratio:1;border-radius:50%;background:var(--cizgi);display:grid;place-items:center}
-.noktalar .yapildi{background:var(--spor)}[data-sayfa=diyet] .noktalar .yapildi{background:var(--diyet)}[data-sayfa=gider] .noktalar .yapildi{background:var(--gider)}[data-sayfa=gider] .noktalar svg{stroke:var(--giderI)}.noktalar .komsu{opacity:.35}.noktalar .gelecek{background:none;box-shadow:inset 0 0 0 1px var(--cizgi)}
-.noktalar svg{width:100%;height:100%;stroke:var(--sporI);stroke-width:1.8}
+.noktalar .yapildi{background:var(--r)}.noktalar .komsu{opacity:.35}.noktalar .gelecek{background:none;box-shadow:inset 0 0 0 1px var(--cizgi)}
+.noktalar svg{width:100%;height:100%;stroke:var(--ri);stroke-width:1.8}
 .bant>span{display:flex;align-items:center;gap:2px;max-width:100%;min-width:0;letter-spacing:-.02em}
 .bant>span>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bant .yog{width:11px;height:11px;stroke-width:2.2;flex:none}
 .sayfacik:not(.secili) .bant{font-size:11px}.sayfacik:not(.secili) .bant>span{gap:1px;letter-spacing:-.035em}
 .secili .bant>span{gap:4px}.secili .bant .yog{width:14px;height:14px;stroke-width:2.6}
 @media(max-width:385px){.sayfacik:not(.secili) .bant{font-size:9.5px}.bant .yog{width:9px;height:9px}.secili .bant{font-size:12.5px}.secili .bant>span{gap:2px;letter-spacing:-.03em}.secili .bant .yog{width:12px;height:12px}}
-/* Diyet takvimi */
-.tup{flex:1;min-height:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;color:var(--soluk)}
-.tup.dolu{background:var(--r);color:var(--ri)}
-.tup b{font-size:19px;font-weight:800}.secili .tup b{font-size:28px}
-.tup .notVar{position:absolute;top:7px;width:14px;height:14px}.secili .tup .notVar{width:17px;height:17px}
 /* Diyet günü: solda puan halkası, sağda yeşil not kağıdı */
 .diyetGun{display:grid;grid-template-columns:104px minmax(0,1fr);gap:20px;align-items:start;padding:8px 6px 0 4px}
 /* İnce halka, arada boşluk, içte yumuşak zemin; sayı ve altında küçük açıklama */
@@ -271,20 +267,20 @@ body:not([data-sayfa=bugun]) #ayAdi small{font-size:18px}
 /* Yatay kaydırma uygulamaya kalsın */
 [data-sayfa=bugun] #ev,[data-sayfa=bugun] #ev :is(.govde,ul,button,h2){touch-action:pan-y}[data-sayfa=bugun] #ev{user-select:none;-webkit-user-select:none}[data-sayfa=bugun] #kaydirac{touch-action:none}
 /* Ana ekrandaki spor kartı */
-.kare{position:relative;height:100%;width:100%;border-radius:28px;overflow:hidden;background:color-mix(in srgb,var(--r) 14%,var(--bg))}
+.kare{position:relative;height:100%;width:100%;border-radius:40px;overflow:hidden;background:color-mix(in srgb,var(--r) 14%,var(--bg))}
 .kare.dolu{background:var(--r);color:var(--ri)}
-.gecmis{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;background:none;padding:14px 18px 0 16px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;text-align:left}
+.gecmis{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;background:none;padding:16px 88px 0 18px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;text-align:left}
 .gecmis>svg{width:32px;height:32px;justify-self:center}
 .idmanlar{display:block;max-height:100%;overflow-y:auto;padding:2px 0 12px;font-size:17px;font-weight:700}
 .idmanlar>span{min-height:32px;display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:8px}
 .idmanlar svg{width:18px;height:18px}.idmanlar span span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.idmanArti{position:absolute;left:16px;bottom:14px;width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--r) 30%,var(--bg));color:var(--ink)}.idmanArti svg{width:22px;height:22px;stroke-width:2.6}
+.idmanArti{position:absolute;left:18px;bottom:16px;width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--r) 30%,var(--bg));color:var(--ink)}.idmanArti svg{width:22px;height:22px;stroke-width:2.6}
 .kare.dolu .idmanArti{background:var(--sporI);color:var(--spor)}
 /* Dikey diyet kartı: spor kartıyla aynı düzen, üstte simge, altta puan düğmesi */
-.silindir{position:relative;width:100%;height:100%;border-radius:32px;background:color-mix(in srgb,var(--r) 18%,var(--bg))}
+.silindir{position:absolute;right:8px;top:8px;bottom:8px;width:64px;border-radius:32px;background:color-mix(in srgb,var(--r) 18%,var(--bg))}
 .silindir.dolu{background:var(--r);color:var(--ri)}
 .diyetAc{position:absolute;inset:0;width:100%;height:100%;padding:14px 0 0;border-radius:inherit;background:none;display:grid;justify-items:center;align-content:start}.diyetAc svg{width:30px;height:30px}
-#diyetKapsul{position:absolute;left:8px;bottom:12px;width:48px;height:48px;padding:0;border-radius:50%;font-size:21px;line-height:1;font-weight:800;background:color-mix(in srgb,var(--r) 34%,var(--bg));color:var(--ink);touch-action:none!important;-webkit-touch-callout:none}
+#diyetKapsul{position:absolute;left:8px;bottom:8px;width:48px;height:48px;padding:0;border-radius:50%;font-size:21px;line-height:1;font-weight:800;background:color-mix(in srgb,var(--r) 34%,var(--bg));color:var(--ink);touch-action:none!important;-webkit-touch-callout:none}
 .silindir.dolu #diyetKapsul{background:var(--bg)}
 /* İdman penceresi spor kartından büyüyerek açılır */
 #idmanD.karttan{position:fixed;margin:0;top:var(--ust);left:var(--sol);width:var(--en);max-width:none;max-height:calc(100dvh - var(--ust) - 12px);border-radius:28px;padding-bottom:20px;transform-origin:0 0;transition:top .22s cubic-bezier(.2,.8,.3,1)}
@@ -323,3 +319,17 @@ span.kutu{box-shadow:none;border:2px dashed var(--cizgi)}
 .secili .rozet:not(:only-child){width:28px;height:28px;font-size:14px}.secili .rozet:not(:only-child) .yog{width:18px;height:18px}
 @media(max-width:385px){.sayfacik:not(.secili) .rozet:not(:only-child){width:18px;height:18px;font-size:10px}.sayfacik:not(.secili) .rozet:not(:only-child) .yog{width:12.5px;height:12.5px}.secili .rozet:not(:only-child){width:24px;height:24px}}
 #yapForm textarea,#yapDuzen{height:44px;line-height:44px}.tutar textarea{height:64px;line-height:64px}
+/* Beden sayfası */
+.gunIdman{margin-top:18px;padding-top:8px;border-top:1px solid var(--cizgi)}
+.diyetGun{position:relative}
+#ev:has(#diyetNot:focus) .bedenEkle{display:none}
+.rozetler.bedende>span:last-child{height:27px}.secili .rozetler.bedende>span:last-child{height:31px}
+.rozet{position:relative}.rozetler .notVar{width:15px;height:15px;color:var(--soluk)}
+.rozet .notVar{position:absolute;right:-6px;bottom:-4px;width:15px;height:15px;padding:1.5px;border-radius:5px;background:var(--bg);color:var(--ink);stroke-width:2.4}
+/* Çöp, not kağıdının sol alt köşesinde sessizce durur */
+.notKagit #diyetSil{position:absolute;left:4px;bottom:0;width:44px;height:44px;background:none;color:light-dark(#c4281c,#ff8a7d)}.notKagit #diyetSil svg{width:20px;height:20px}
+.notKagit:has(#diyetSil:not([hidden])) textarea{padding-bottom:46px}
+[data-sayfa=beden] #parcalar .noktalar{gap:4px}[data-sayfa=beden] #parcalar .noktalar span{gap:3px}[data-sayfa=beden] .noktalar i{flex:0 1 7px}
+@media(max-height:700px){.rozetler.bedende>span:nth-child(n){height:25px}.secili .rozetler.bedende .rozet:only-child{width:25px;height:25px}.secili .rozetler.bedende .rozet:not(:only-child){width:24px;height:24px}}
+/* Puan ve not açıkken arkadaki kart geri çekilir */
+.kare{transition:opacity .2s}body:has(#popAlt) .kare{opacity:.12}

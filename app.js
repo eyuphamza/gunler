@@ -135,35 +135,33 @@ const haftaBasi = k => kaydir(k, -((tarih(k).getDay() + 6) % 7));
 const ayGunleri = (y, a) => Array.from({ length: new Date(y, a + 1, 0).getDate() }, (_, i) => anahtar(new Date(y, a, i + 1)));
 
 /* Haftanın küçük sayfaları: her gün dikey bir sayfa, içinde diyet, spor ve gider bantları */
-// Aynı takvimi kullanan sayfalar: ana ekran hepsinin, diğerleri kendi kayıtlarının özetini gösterir
-const TAKVIMLI = ['bugun', 'spor', 'diyet', 'gider'];
-const idmanBantlari = l => { const n = l.length > 3 ? 2 : 3; return Array.from({ length: 3 }, (_, i) => i < n && l[i] ? `<span class="bant" style="${renk('spor')}"><span>${turSimge(l[i].hacim)}<span>${esc(l[i].ne)}</span></span></span>` : i === n && l.length > 3 ? `<span class="bant" style="${renk('spor')}">+${l.length - 2}</span>` : '<span class="bant"></span>').join(''); };
-// Diyette puanlanan gün tam dolu görünür, içinde yalnız puan; not düşülmüşse üstünde küçük bir kağıt
+// Aynı takvimi kullanan sayfalar: ana ekran hepsinin, diğerleri kendi kayıtlarının özetini gösterir. Beden, diyet ile sporun ortak sayfası.
+const TAKVIMLI = ['bugun', 'beden', 'gider'], SAYFA_AD = { beden: 'Beden', gider: 'Gider' }, SAYFA_TUR = { beden: ['diyet', 'spor'], gider: ['gider'] };
+// Diyete not düşülmüşse beden takviminde puanın köşesinde küçük bir kağıt durur
 const NOT = '<svg class="notVar" viewBox="0 0 24 24" role="img" aria-label="Not var"><path d="M5 3h14v12l-6 6H5z"/><path d="M19 15h-6v6M9 8h6M9 12h3"/></svg>';
-const puanTupu = l => { const x = l.at(-1); return x ? `<span class="tup ${x.skor ? 'dolu' : ''}" style="${renk('diyet')}">${x.not ? NOT : ''}${x.skor ? `<b>${x.skor}</b>` : ''}</span>` : ''; };
 const giderBantlari = l => { const n = l.length > 3 ? 2 : 3; return Array.from({ length: 3 }, (_, i) => i < n && l[i] ? `<span class="bant b-gider" style="${renk('gider')}"><span>${katSimge(l[i].kat)}<span>${TURLER.gider.serit([l[i]])}</span></span></span>` : i === n && l.length > 3 ? `<span class="bant" style="${renk('gider')}">+${l.length - 2}</span>` : '<span class="bant"></span>').join(''); };
-// Ana ekran takviminde gün rozetleri: puan ve idman türleri yuvarlak, harcama kapsül. Her tür hep aynı satırda durur.
-const rozetler = l => {
-  const p = l.filter(x => x.tur === 'diyet' && x.skor).at(-1), g = l.filter(x => x.tur === 'gider'), ilk = l.filter(x => x.tur === 'spor');
-  const bas = ilk.length ? enYogun(ilk) : null, s = bas ? [bas, ...ilk.filter(x => x !== bas)] : [];
-  return `<span class="rozetler"><span>${p ? `<i class="rozet" style="${renk('diyet')}">${p.skor}</i>` : ''}</span><span>${s.slice(0, s.length > 2 ? 1 : 2).map(x => `<i class="rozet" style="${renk('spor')}">${turSimge(x.hacim)}</i>`).join('')}${s.length > 2 ? `<i class="rozet" style="${renk('spor')}">+${s.length - 1}</i>` : ''}</span><span>${g.length ? `<i class="rozet para" style="${renk('gider')}">${TURLER.gider.serit(g)}</i>` : ''}</span></span>`;
+// Gün rozetleri: puan ve idman türleri yuvarlak, harcama kapsül. Her tür hep aynı satırda durur. Beden sayfasında harcama yerine idmanlara ikinci satır açılır.
+const rozet = (tur, ic, ek = '') => `<i class="rozet ${ek}" style="${renk(tur)}">${ic}</i>`;
+const rozetler = (l, beden) => {
+  const dy = l.filter(x => x.tur === 'diyet').at(-1), g = l.filter(x => x.tur === 'gider'), ilk = l.filter(x => x.tur === 'spor');
+  const bas = ilk.length ? enYogun(ilk) : null, s = bas ? [bas, ...ilk.filter(x => x !== bas)] : [], yer = beden ? 4 : 2, n = s.length > yer ? yer - 1 : yer;
+  const r = s.slice(0, n).map(x => rozet('spor', turSimge(x.hacim))); if (s.length > n) r.push(rozet('spor', '+' + (s.length - n)));
+  const not = beden && dy?.not ? NOT : '', puan = dy?.skor ? rozet('diyet', dy.skor + not) : not;
+  return `<span class="rozetler ${beden ? 'bedende' : ''}">${[puan, r.slice(0, 2).join(''), beden ? r.slice(2).join('') : g.length ? rozet('gider', TURLER.gider.serit(g), 'para') : ''].map(q => `<span>${q}</span>`).join('')}</span>`;
 };
 const sayfacik = k => {
   const d = tarih(k), l = gunKayitlari(k), gel = k > bugun;
   return `<button class="sayfacik ${k === secili ? 'secili' : ''} ${d.getDay() === 1 ? 'pzt' : ''} ${k === bugun ? 'bugun' : ''} ${gel ? 'gelecek' : ''}" data-sec="${k}" ${gel ? 'disabled' : ''} aria-pressed="${k === secili}" aria-label="${bicim(d, { day: 'numeric', month: 'long', weekday: 'long' })}">
-    <span class="gunUst"><span>${bicim(d, { weekday: 'short' })}</span><b>${d.getDate()}</b></span>${sayfa === 'spor' ? idmanBantlari(l.filter(x => x.tur === 'spor')) : sayfa === 'gider' ? giderBantlari(l.filter(x => x.tur === 'gider')) : sayfa === 'diyet' ? puanTupu(l.filter(x => x.tur === 'diyet')) : rozetler(l)}</button>`;
+    <span class="gunUst"><span>${bicim(d, { weekday: 'short' })}</span><b>${d.getDate()}</b></span>${sayfa === 'gider' ? giderBantlari(l.filter(x => x.tur === 'gider')) : rozetler(l, sayfa === 'beden')}</button>`;
 };
-// Diyet: dikey kart. Kartın kendisi geçmişi açar, alttaki yuvarlak puanı ve not kağıdını
-const diyetSilindir = () => {
-  const n = turdekiler(secili, 'diyet').at(-1)?.skor;
-  return `<div class="silindir ${n ? 'dolu' : ''}" style="${renk('diyet')}"><button class="diyetAc" data-sayfa="diyet" aria-label="Diyet geçmişi">${ikon('diyet')}</button><button id="diyetKapsul" aria-label="${n ? `Diyet ${n} puan, değiştir` : 'Diyeti puanla'}">${n || '?'}</button></div>`;
-};
-// Spor kartı: kartın kendisi geçmişi açar, yalnız sol alttaki artı idman ekler
-const sporKare = () => {
-  const l = turdekiler(secili, 'spor');
-  return `<div id="sporKart" class="kare ${l.length ? 'dolu' : ''}" style="${renk('spor')}"><button class="gecmis" data-sayfa="spor" aria-label="Spor geçmişi${l.length ? `, bu gün ${l.length} idman` : ''}">${ikon('spor')}
+/* Beden kartı: satırı kaplayan spor kartı, sağ ucunda içine gömülü dikey diyet kapsülü. İkisi de beden sayfasını açar;
+   sol alttaki artı idman ekler, sağ alttaki yuvarlak diyet puanını ve not kağıdını açar. */
+const bedenKarti = () => {
+  const l = turdekiler(secili, 'spor'), n = turdekiler(secili, 'diyet').at(-1)?.skor;
+  return `<div id="sporKart" class="kare ${l.length ? 'dolu' : ''}" style="${renk('spor')}"><button class="gecmis" data-sayfa="beden" aria-label="Beden${l.length ? `, bu gün ${l.length} idman` : ''}">${ikon('spor')}
     <span class="idmanlar">${l.map(x => `<span>${turSimge(x.hacim)}<span>${esc(x.ne)}</span><b>${x.skor || ''}</b></span>`).join('')}</span></button>
-    <button class="idmanArti" data-ekle="spor" aria-label="İdman ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>`;
+    <button class="idmanArti" data-ekle="spor" aria-label="İdman ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <div class="silindir ${n ? 'dolu' : ''}" style="${renk('diyet')}"><button class="diyetAc" data-sayfa="beden" aria-label="Beden, diyet">${ikon('diyet')}</button><button id="diyetKapsul" aria-label="${n ? `Diyet ${n} puan, değiştir` : 'Diyeti puanla'}">${n || '?'}</button></div></div>`;
 };
 /* Gider: ekranın alt kenarından uzanan fiş. Harcamalar kadar uzar; yenisi yazılınca adım adım yukarı çıkar. */
 let yaziciBoy = 0, basiliyor = false, yaziciAn = null;
@@ -171,7 +169,7 @@ function yaziciCiz() {
   const l = turdekiler(secili, 'gider'), k = $('fis'), dolu = l.length > 0;
   k.classList.toggle('bos', !dolu); k.setAttribute('aria-label', dolu ? `Gider, toplam ${para(topla(l, x => x.tutar))}` : 'Gider, harcama yok');
   k.innerHTML = dolu ? `<ul>${l.map(x => `<li><span>${esc(x.not || x.kat)}</span><b>${eksi(x.tutar)}</b></li>`).join('')}</ul><div class="cizgi"><span>+</span></div><div class="fisToplam"><span>Toplam</span><b>${eksi(topla(l, x => x.tutar))} ₺</b></div>` : ikon('gider');
-  if (dolu) k.firstChild.scrollTop = 1e6; // en yeni satır en altta
+  if (dolu) { const u = k.firstChild, ust = () => u.classList.toggle('ustVar', u.scrollTop > 2); u.scrollTop = 1e6; ust(); u.addEventListener('scroll', ust, { passive: true }); } // en yeni satır en altta
   yaziciAn?.cancel(); const boy = k.offsetHeight, fark = boy - yaziciBoy; yaziciBoy = boy;
   // Kağıt en uzun halindeyse boyu değişmez, satırlar içinde kayar
   if (basiliyor && dolu && fark < 12 && !sakin.matches && k.firstChild.scrollHeight > k.firstChild.clientHeight) { for (const li of k.firstChild.children) li.animate([{ transform: 'translateY(26px)' }, { transform: 'none' }], { duration: 425, delay: 260, fill: 'backwards', easing: 'steps(5,end)' }); basiliyor = false; return; }
@@ -201,10 +199,10 @@ const haftaAraligi = (hb, uzun) => { const a = tarih(hb), b = tarih(kaydir(hb, 6
 function baslikCiz() {
   if (!S.clientWidth || !S.children.length) return;
   const hb = tutuyor ? tutulan : gorunenHafta(), buHafta = hb === haftaBasi(bugun), k = haftaninGunu(hb), y = tarih(k).getFullYear();
-  const aylik = sayfa === 'spor' || sayfa === 'gider' ? ayGunleri(y, tarih(k).getMonth()).flatMap(g => turdekiler(g, sayfa)) : [];
-  const say = !aylik.length ? '' : sayfa === 'spor' ? `${aylik.length} idman yapıldı` : `${para(Math.round(topla(aylik, x => x.tutar)))} harcandı`;
+  const aylik = sayfa === 'bugun' ? [] : ayGunleri(y, tarih(k).getMonth()).flatMap(g => turdekiler(g, sayfa === 'beden' ? 'spor' : 'gider'));
+  const say = !aylik.length ? '' : sayfa === 'beden' ? `${aylik.length} idman yapıldı` : `${para(Math.round(topla(aylik, x => x.tutar)))} harcandı`;
   $('ayAdi').innerHTML = `${buyukHarf(bicim(tarih(k), { month: 'long' }))} <small>${y}</small>${say ? ` <small class="sayac">${say}</small>` : ''}`;
-  $('ayAdi').disabled = sayfa !== 'bugun'; if (sayfa !== 'bugun') $('sekmeAd').textContent = TURLER[sayfa].ad;
+  $('ayAdi').disabled = sayfa !== 'bugun'; if (sayfa !== 'bugun') $('sekmeAd').textContent = SAYFA_AD[sayfa];
   $('buguneDon').hidden = tutuyor || (secili === bugun && buHafta);
   kaydiracCiz(hb);
 }
@@ -247,10 +245,9 @@ function secimCiz() {
   S.querySelector('.secili')?.classList.remove('secili');
   S.querySelector(`[data-sec="${secili}"]`)?.classList.add('secili');
   $('ozetBaslik').innerHTML = `<span class="${secili === bugun ? 'bugunEtiket' : ''}">${gunAdi(secili)}</span> <small>${uzunTarih(secili)}</small>`;
-  if (sayfa === 'spor') { const l = turdekiler(secili, 'spor'); $('gunListe').innerHTML = l.map(idmanSatiri).join('') || '<p class="soluk">Bu gün idman yok.</p>'; return baslikCiz(); }
-  if (sayfa === 'diyet') { diyetSakla(); diyetCiz(); return baslikCiz(); }
+  if (sayfa === 'beden') { diyetSakla(); bedenCiz(); return baslikCiz(); }
   if (sayfa === 'gider') { giderCiz(); return baslikCiz(); }
-  $('diyetYer').innerHTML = diyetSilindir(); $('sporYer').innerHTML = sporKare(); yapCiz(); yaziciCiz();
+  $('kartlar').innerHTML = bedenKarti(); yapCiz(); yaziciCiz();
   baslikCiz();
 }
 function bugunCiz(git) { seritCiz(git); secimCiz(); }
@@ -314,7 +311,7 @@ function kaydiracCiz(hb) {
   const h = ayHaftalari(...haftaninAyi(hb)), i = h.indexOf(hb);
   if (sayfa !== 'bugun') {
     kaydiracAy = ''; const ay = haftaninAyi(hb)[1];
-    $('parcalar').innerHTML = h.map(p => `<span class="noktalar">${Array.from({ length: 7 }, (_, n) => { const k = kaydir(p, n), var_ = puanlilar(k, sayfa).length; return `<i class="${var_ ? 'yapildi' : ''} ${k > bugun ? 'gelecek' : ''} ${tarih(k).getMonth() !== ay ? 'komsu' : ''}">${var_ ? '<svg viewBox="0 0 12 12"><path d="M3 6.3l2.1 2.1L9 4"/></svg>' : ''}</i>`; }).join('')}</span>`).join('');
+    $('parcalar').innerHTML = h.map(p => `<span class="noktalar">${SAYFA_TUR[sayfa].map(t => `<span style="${renk(t)}">${Array.from({ length: 7 }, (_, n) => { const k = kaydir(p, n), var_ = puanlilar(k, t).length; return `<i class="${var_ ? 'yapildi' : ''} ${k > bugun ? 'gelecek' : ''} ${tarih(k).getMonth() !== ay ? 'komsu' : ''}">${var_ && sayfa === 'gider' ? '<svg viewBox="0 0 12 12"><path d="M3 6.3l2.1 2.1L9 4"/></svg>' : ''}</i>`; }).join('')}</span>`).join('')}</span>`).join('');
   } else if (kaydiracAy !== h[0] + bugun) { kaydiracAy = h[0] + bugun; $('parcalar').innerHTML = h.map(k => `<span class="${k > bugun ? 'gelecek' : ''}">${tarih(k).getDate()}-${tarih(kaydir(k, 6)).getDate()}</span>`).join(''); }
   [...$('parcalar').children].forEach((e, n) => e.classList.toggle('secili', n === i));
   $('topuz').style.width = 100 / h.length + '%'; $('topuz').style.transform = `translateX(${i * 100}%)`;
@@ -451,13 +448,13 @@ document.addEventListener('keydown', e => {
 });
 const COP = '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg>';
 
-/* Diyet sayfasının gün kısmı: takvimde seçili güne yazı ve puan. Yazı kendiliğinden saklanır, halkadan puan verilince gün tamamlanır. Görünüm hep aynıdır. */
+/* Beden sayfasının gün kısmı: üstte diyet (yeri hiç oynamasın), altında idmanlar. Diyette yazı ve puan. Yazı kendiliğinden saklanır, halkadan puan verilince gün tamamlanır. Görünüm hep aynıdır. */
 let taslak = null, degisti = false, taslakZ, sira = Promise.resolve();
-function diyetCiz() {
+function bedenCiz() {
   const x = turdekiler(secili, 'diyet').at(-1); taslak = null; popKapat();
   $('gunListe').innerHTML = `<div class="diyetGun"><button id="puanHalka" class="${x?.skor ? 'dolu' : ''}" aria-label="Günün puanı, ${x?.skor || 'verilmedi'}">${x?.skor || '?'}</button>
-    <div class="notKagit"><textarea id="diyetNot" aria-label="Günün notu" placeholder="Ne yedin, nasıl geçti?">${esc(x?.not)}</textarea></div></div>
-    <p id="diyetDurum" class="hata" role="alert"></p><button id="diyetSil" class="cop kose" aria-label="Bu günün diyet kaydını sil" ${x ? '' : 'hidden'}>${COP}</button>`;
+    <div class="notKagit"><textarea id="diyetNot" aria-label="Günün notu" placeholder="Ne yedin, nasıl geçti?">${esc(x?.not)}</textarea><button id="diyetSil" class="cop" aria-label="Bu günün diyet kaydını sil" ${x ? '' : 'hidden'}>${COP}</button></div></div>
+    <p id="diyetDurum" class="hata" role="alert"></p><div class="gunIdman">${turdekiler(secili, 'spor').map(idmanSatiri).join('') || '<p class="soluk">Bu gün idman yok.</p>'}</div>`;
 }
 /* Halkaya basılı tutunca halka öne fırlayıp kapsül gibi sağa uzar; parmak kaydıkça sayı değişir, bırakınca gün kaydolur.
    Kaydırmadan bırakılırsa kapsül açık kalır, sayıya dokunulabilir. Parmak iyice aşağı inerse vazgeçilir. */
@@ -474,7 +471,7 @@ function popKapat(geri) {
   const o = { left: p.style.left, top: p.style.top, width: p.style.width, height: '84px' };
   p.animate([o, { left: k.left + 'px', top: k.top + 'px', width: k.width + 'px', height: k.height + 'px' }], { duration: 230, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.then(son, son);
 }
-/* Kaynak: diyet sayfasındaki halka (sağa uzar) ya da ana ekrandaki puan yuvarlağı (sola uzar) */
+/* Kaynak: beden sayfasındaki halka (sağa uzar) ya da ana ekrandaki puan yuvarlağı (sola uzar) */
 let popKaynak = null, popDurum = null;
 function popAc(h) {
   if ($('puanPop')) return $('puanPop').firstChild;
@@ -513,7 +510,7 @@ document.addEventListener('pointerdown', e => {
 // Taslak sayfa açık kaldıkça durur: puan kaydedilirken yazılan yazı puanı ezmesin
 const diyetPuanla = async v => {
   if (popDurum) { popDurum.skor = v; popDurum.degisti = true; return popKapat(); } // ana ekran: kapanırken kaydeder
-  taslakAl().skor = v; await diyetSakla(); if (sayfa !== 'diyet') return; popKapat(degisti); if (!degisti) halkaYaz(v);
+  taslakAl().skor = v; await diyetSakla(); if (sayfa !== 'beden') return; popKapat(degisti); if (!degisti) halkaYaz(v);
   if (!degisti && !sakin.matches) $('puanHalka')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 260 });
 };
 const taslakAl = () => { degisti = true; return taslak ??= { gun: secili, skor: turdekiler(secili, 'diyet').at(-1)?.skor ?? null, not: $('diyetNot').value }; };
@@ -522,13 +519,13 @@ async function diyetYaz(d) {
   const eski = turdekiler(d.gun, 'diyet').at(-1), not = d.not.trim(), durum = m => { if ($('diyetDurum')) $('diyetDurum').textContent = m; };
   const x = { ...eski, id: eski?.id ?? 'd' + d.gun.replace(/-/g, ''), gun: d.gun, ts: eski?.ts ?? Date.now(), tur: 'diyet', skor: d.skor, not };
   try { if (d.skor || not) await kaydet(x, null, true); else if (eski) await sil(eski, true); durum('');
-    if (sayfa === 'diyet' && !tutuyor) { const e = S.querySelector(`[data-sec="${d.gun}"]`); if (e) e.outerHTML = sayfacik(d.gun); baslikCiz(); }
+    if (sayfa === 'beden' && !tutuyor) { const e = S.querySelector(`[data-sec="${d.gun}"]`); if (e) e.outerHTML = sayfacik(d.gun); baslikCiz(); }
     if ($('diyetSil') && secili === d.gun) $('diyetSil').hidden = !(d.skor || not); }
   catch { if (taslak?.gun === d.gun) degisti = true; durum('Kaydedilemedi. Telefonda boş yer olup olmadığına bak.'); }
 }
 document.addEventListener('input', e => { if (e.target.id !== 'diyetNot') return; taslakAl().not = e.target.value; clearTimeout(taslakZ); taslakZ = setTimeout(diyetSakla, 500); });
 
-const SAYFALAR = ['bugun', 'yil', 'ay', ...ACIK];
+const SAYFALAR = ['bugun', 'yil', 'ay', 'beden', 'gider'], ESKI_SAYFA = { spor: 'beden', diyet: 'beden' };
 let evAcik = false; // takvimi açık olan sayfa
 function yenile() {
   if (tutuyor) birak(true);
@@ -541,7 +538,7 @@ function yenile() {
 }
 let gecmis = [];
 const yonlen = async () => {
-  await diyetSakla(); const h = location.hash.slice(1), once = sayfa; sayfa = SAYFALAR.includes(h) ? h : 'bugun';
+  await diyetSakla(); const h = ESKI_SAYFA[location.hash.slice(1)] || location.hash.slice(1), once = sayfa; sayfa = SAYFALAR.includes(h) ? h : 'bugun';
   const i = gecmis.lastIndexOf(sayfa); gecmis = sayfa === 'bugun' ? ['bugun'] : i >= 0 ? gecmis.slice(0, i + 1) : [...gecmis, sayfa];
   $('alt').scrollTop = 0; yenile();
   // Ay ile yıl arasında yakınlaşma, uzaklaşma hissi

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Günler</title>
-<meta name="claude:search" content="Kişisel takvim uygulaması. Üstte günler kaydırılabilen küçük sayfalar olarak durur, gömülü slider ile ayın haftası ve günü seçilir, yıl ve ay görünümü açılır; her günde diyet notu, idman ve harcama görünür; altında seçili günün özeti ve hızlı harcama düğmesi vardır. Diyet, spor ve gider için ayrı sayfalar açılır. Günlük, habit tracker ve harcama takibi benzeri.">
+<meta name="claude:search" content="Kişisel takvim uygulaması. Üstte günler kaydırılabilen küçük sayfalar olarak durur, gömülü slider ile ayın haftası ve günü seçilir, yıl ve ay görünümü açılır; her günde diyet notu, idman ve harcama görünür; altında seçili günün özeti ve hızlı harcama düğmesi vardır. Diyet ile spor beden sayfasında birleşir, gider ayrı sayfada açılır. Günlük, habit tracker ve harcama takibi benzeri.">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#17131c" media="(prefers-color-scheme: dark)">
@@ -25,10 +25,7 @@
   <div id="kaydirac" role="slider" tabindex="0" aria-label="Ayın haftası" aria-valuemin="1"><div id="kayan"><i id="topuz"></i></div><div id="parcalar"></div></div>
   <div class="ozetUst"><h2 id="ozetBaslik"></h2><button id="buguneDon" hidden>Bugüne dön</button></div>
   <div id="gunListe" class="altta"></div>
-  <div id="kartlar">
-    <div id="sporYer"></div>
-    <div id="diyetYer"></div>
-  </div>
+  <div id="kartlar"></div>
   <section id="yapilacak" aria-label="Yapılacaklar">
     <form id="yapForm"><span class="kutu" aria-hidden="true"></span><textarea id="yapYeni" class="tek" rows="1" autocomplete="off" enterkeyhint="done" aria-label="Yapılacak ekle" placeholder="Yapılacak ekle"></textarea></form>
     <ul id="yapListe"></ul>
@@ -38,7 +35,7 @@
     <button id="hizliGider" data-ekle="gider" aria-label="Harcama yaz"><svg viewBox="0 0 24 24"><path d="M16 7.5V3.5l-2.2 1.5L11.6 3.5 9.4 5 7.2 3.5 5 5V20.5l2.2-1.5 2.2 1.5 1.6-1.1"/><path d="M8.3 9h4.2M8.3 12.5h2.5"/><path d="M13 19.5l.6-2.9 5.4-5.4a1.6 1.6 0 0 1 2.3 2.3l-5.4 5.4z"/></svg></button>
   </div>
   <p id="uyari" hidden></p>
-  <button class="altEkle sporda" data-ekle="spor" style="--r:var(--spor);--ri:var(--sporI)">İdman ekle</button>
+  <button class="altEkle bedenEkle" data-ekle="spor" style="--r:var(--spor);--ri:var(--sporI)">İdman ekle</button>
   <button class="altEkle giderde" data-ekle="gider" style="--r:var(--gider);--ri:var(--giderI)">Harcama ekle</button>
 </main>
 <main id="alt" hidden></main>
