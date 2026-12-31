@@ -306,3 +306,18 @@ span.kutu{box-shadow:none;border:2px dashed var(--cizgi)}
 #yapListe .cop{width:36px;height:36px;min-height:0;flex:none}#yapListe .cop svg{width:19px;height:19px}
 @media(prefers-reduced-motion:no-preference){#yapListe .yeni{animation:gir .2s ease-out}#takvim,#kaydirac{transition:height .2s,margin .2s,opacity .15s}}
 .yaziyor #takvim,.yaziyor #kaydirac{height:0;margin-top:0;opacity:0;overflow:hidden;pointer-events:none}
+/* Takvim rozetleri */
+.rozetler{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly;padding-bottom:3px}
+.rozetler>span{height:27px;display:flex;align-items:center;justify-content:center}.rozetler>span:last-child{height:19px}
+.rozet{flex:none;width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13.5px;font-weight:800;line-height:1;background:var(--r);color:var(--ri);transition:width .2s,height .2s}
+.rozet+.rozet{margin-left:1px}
+.rozet .yog{width:17px;height:17px;stroke-width:2.3}
+.rozet.para{width:auto;max-width:calc(100% + 4px);height:19px;padding:0 5px;border-radius:10px;font-size:11px;letter-spacing:-.03em;white-space:nowrap}
+.secili .rozetler>span{height:31px}.secili .rozetler>span:last-child{height:22px}
+.secili .rozet{width:31px;height:31px;font-size:16px}.secili .rozet .yog{width:20px;height:20px}.secili .rozet.para{width:auto;height:22px;padding:0 8px;border-radius:11px;font-size:13px}
+@media(max-width:385px){.sayfacik:not(.secili) .rozet.para{font-size:10px;padding:0 3px;letter-spacing:-.05em}.secili .rozet.para{font-size:12px;padding:0 5px}.sayfacik:not(.secili) .rozet:not(.para){width:25px;height:25px}}
+@media(max-height:700px){.secili .rozetler>span{height:27px}.secili .rozetler>span:last-child{height:20px}.secili .rozet{width:27px;height:27px;font-size:14px}.secili .rozet.para{height:20px}}
+/* İki rozet yan yana sığsın diye küçülür */
+.sayfacik:not(.secili) .rozet:not(:only-child){width:22px;height:22px;font-size:11.5px}.sayfacik:not(.secili) .rozet:not(:only-child) .yog{width:15px;height:15px}
+.secili .rozet:not(:only-child){width:28px;height:28px;font-size:14px}.secili .rozet:not(:only-child) .yog{width:18px;height:18px}
+@media(max-width:385px){.sayfacik:not(.secili) .rozet:not(:only-child){width:18px;height:18px;font-size:10px}.sayfacik:not(.secili) .rozet:not(:only-child) .yog{width:12.5px;height:12.5px}.secili .rozet:not(:only-child){width:24px;height:24px}}

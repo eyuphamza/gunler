@@ -30,7 +30,7 @@ const TURLER = {
   rutin: { ad: 'Rutin', gizli: 1 }, // idman ekleme listesindeki kalıp: ad ve tür. kaldirildi: listeden çıkarılmış
   foto: { ad: 'Fotoğraf', gizli: 1, ikon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>', yuz: () => '', puan: () => 1 },
   diyet: {
-    ad: 'Diyet',  ikon: '<path d="M12 4v16M8 20h8M5 6.5l7-1.5 7 1.5"/><path d="M5 6.5L2.3 13a2.8 2.8 0 0 0 5.4 0zM19 6.5L16.3 13a2.8 2.8 0 0 0 5.4 0z"/>',
+    ad: 'Diyet',  ikon: '<path d="M12 8c-3-3-8-1-8 4 0 4 3 9 6 9 1 0 1-.5 2-.5s1 .5 2 .5c3 0 6-5 6-9 0-5-5-7-8-4z"/><path d="M12 8c0-3 1.5-5 4-5"/>',
     serit: l => l.at(-1).skor, puan: x => x.skor || 0
   },
   spor: {
@@ -142,15 +142,21 @@ const idmanBantlari = l => { const n = l.length > 3 ? 2 : 3; return Array.from({
 const NOT = '<svg class="notVar" viewBox="0 0 24 24" role="img" aria-label="Not var"><path d="M5 3h14v12l-6 6H5z"/><path d="M19 15h-6v6M9 8h6M9 12h3"/></svg>';
 const puanTupu = l => { const x = l.at(-1); return x ? `<span class="tup ${x.skor ? 'dolu' : ''}" style="${renk('diyet')}">${x.not ? NOT : ''}${x.skor ? `<b>${x.skor}</b>` : ''}</span>` : ''; };
 const giderBantlari = l => { const n = l.length > 3 ? 2 : 3; return Array.from({ length: 3 }, (_, i) => i < n && l[i] ? `<span class="bant b-gider" style="${renk('gider')}"><span>${katSimge(l[i].kat)}<span>${TURLER.gider.serit([l[i]])}</span></span></span>` : i === n && l.length > 3 ? `<span class="bant" style="${renk('gider')}">+${l.length - 2}</span>` : '<span class="bant"></span>').join(''); };
+// Ana ekran takviminde gün rozetleri: puan ve idman türleri yuvarlak, harcama kapsül. Her tür hep aynı satırda durur.
+const rozetler = l => {
+  const p = l.filter(x => x.tur === 'diyet' && x.skor).at(-1), g = l.filter(x => x.tur === 'gider'), ilk = l.filter(x => x.tur === 'spor');
+  const bas = ilk.length ? enYogun(ilk) : null, s = bas ? [bas, ...ilk.filter(x => x !== bas)] : [];
+  return `<span class="rozetler"><span>${p ? `<i class="rozet" style="${renk('diyet')}">${p.skor}</i>` : ''}</span><span>${s.slice(0, s.length > 2 ? 1 : 2).map(x => `<i class="rozet" style="${renk('spor')}">${turSimge(x.hacim)}</i>`).join('')}${s.length > 2 ? `<i class="rozet" style="${renk('spor')}">+${s.length - 1}</i>` : ''}</span><span>${g.length ? `<i class="rozet para" style="${renk('gider')}">${TURLER.gider.serit(g)}</i>` : ''}</span></span>`;
+};
 const sayfacik = k => {
   const d = tarih(k), l = gunKayitlari(k), gel = k > bugun;
   return `<button class="sayfacik ${k === secili ? 'secili' : ''} ${d.getDay() === 1 ? 'pzt' : ''} ${k === bugun ? 'bugun' : ''} ${gel ? 'gelecek' : ''}" data-sec="${k}" ${gel ? 'disabled' : ''} aria-pressed="${k === secili}" aria-label="${bicim(d, { day: 'numeric', month: 'long', weekday: 'long' })}">
-    <span class="gunUst"><span>${bicim(d, { weekday: 'short' })}</span><b>${d.getDate()}</b></span>${sayfa === 'spor' ? idmanBantlari(l.filter(x => x.tur === 'spor')) : sayfa === 'gider' ? giderBantlari(l.filter(x => x.tur === 'gider')) : sayfa === 'diyet' ? puanTupu(l.filter(x => x.tur === 'diyet')) : ACIK.map(t => { const x = l.filter(q => q.tur === t && (t !== 'diyet' || q.skor)); return `<span class="bant b-${t}" ${x.length ? `style="${renk(t)}"` : ''}>${x.length ? `<span>${t === 'spor' ? turSimge(enYogun(x).hacim) : ''}<span>${esc(TURLER[t].serit(x))}</span></span>${t === 'spor' && x.length > 1 ? `<small>+${x.length - 1}</small>` : ''}` : ''}</span>`; }).join('')}</button>`;
+    <span class="gunUst"><span>${bicim(d, { weekday: 'short' })}</span><b>${d.getDate()}</b></span>${sayfa === 'spor' ? idmanBantlari(l.filter(x => x.tur === 'spor')) : sayfa === 'gider' ? giderBantlari(l.filter(x => x.tur === 'gider')) : sayfa === 'diyet' ? puanTupu(l.filter(x => x.tur === 'diyet')) : rozetler(l)}</button>`;
 };
 // Diyet: dikey kart. Kartın kendisi geçmişi açar, alttaki yuvarlak puanı ve not kağıdını
 const diyetSilindir = () => {
   const n = turdekiler(secili, 'diyet').at(-1)?.skor;
-  return `<div class="silindir ${n ? 'dolu' : ''}" style="${renk('diyet')}"><button class="diyetAc" data-sayfa="diyet" aria-label="Diyet geçmişi"></button><button id="diyetKapsul" aria-label="${n ? `Diyet ${n} puan, değiştir` : 'Diyeti puanla'}">${n || '?'}</button></div>`;
+  return `<div class="silindir ${n ? 'dolu' : ''}" style="${renk('diyet')}"><button class="diyetAc" data-sayfa="diyet" aria-label="Diyet geçmişi">${ikon('diyet')}</button><button id="diyetKapsul" aria-label="${n ? `Diyet ${n} puan, değiştir` : 'Diyeti puanla'}">${n || '?'}</button></div>`;
 };
 // Spor kartı: kartın kendisi geçmişi açar, yalnız sol alttaki artı idman ekler
 const sporKare = () => {
