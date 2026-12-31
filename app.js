@@ -261,7 +261,7 @@ function yapCiz(yeniId_) {
   const hepsi = kayitlar.filter(x => x.tur === 'yapilacak').sort((a, b) => a.ts - b.ts), bg = secili === bugun;
   const l = [...(bg ? hepsi.filter(x => !x.bitti) : []), ...hepsi.filter(x => x.bitti === secili)]; $('yapForm').hidden = !bg;
   $('yapListe').innerHTML = l.map(x => `<li class="${x.bitti ? 'bitti' : ''} ${x.id === yeniId_ ? 'yeni' : ''}"><button class="kutu" data-tik="${x.id}" role="checkbox" aria-checked="${!!x.bitti}" aria-label="${esc(x.metin)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></button>${yapAcik === x.id
-    ? `<input id="yapDuzen" value="${esc(x.metin)}" enterkeyhint="done" autocomplete="off" aria-label="İşi düzenle"><button class="cop" data-yapsil="${x.id}" aria-label="İşi sil">${COP}</button>`
+    ? `<textarea id="yapDuzen" class="tek" rows="1" enterkeyhint="done" autocomplete="off" aria-label="İşi düzenle">${esc(x.metin)}</textarea><button class="cop" data-yapsil="${x.id}" aria-label="İşi sil">${COP}</button>`
     : `<button class="metin" data-yapac="${x.id}">${esc(x.metin)}</button>`}</li>`).join('');
 }
 const yapBul = id => kayitlar.find(x => x.id === id);
@@ -278,8 +278,8 @@ async function yapDuzenBitir() {
 $('yapListe').addEventListener('keydown', e => { if (e.target.id === 'yapDuzen' && e.key === 'Enter') { e.preventDefault(); yapDuzenBitir(); } });
 $('yapListe').addEventListener('focusout', e => { if (e.target.id === 'yapDuzen' && !e.relatedTarget?.closest?.('[data-yapsil]')) yapDuzenBitir(); });
 // Klavye açıkken takvim toplanır, yazılan satır görünür kalır
-$('yapilacak').addEventListener('focusin', e => { if (e.target.matches('input')) document.body.classList.add('yaziyor'); });
-$('yapilacak').addEventListener('focusout', e => { if (e.target.matches('input')) document.body.classList.remove('yaziyor'); });
+$('yapilacak').addEventListener('focusin', e => { if (e.target.matches('textarea')) document.body.classList.add('yaziyor'); });
+$('yapilacak').addEventListener('focusout', e => { if (e.target.matches('textarea')) document.body.classList.remove('yaziyor'); });
 async function yapTik(id) { const x = yapBul(id); if (!x) return; titre(); try { await kaydet({ ...x, bitti: x.bitti ? null : bugun }, null, true); } catch { yapHata(); } yapCiz(); }
 
 /* Ana ekranda gün özetini sağa sola kaydırınca önceki ya da sonraki güne geçilir */
@@ -597,7 +597,7 @@ function idmanAdim(adim, x, ilk) {
     ? `<div class="rutinler">${l.map((o, i) => `<button data-rutin="${i}">${turSimge(o.hacim)}<span>${esc(o.ne)}</span></button>`).join('')}<button class="yeniRutin" data-adim="yeni" aria-label="Yeni idman"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>`
     : adim === 'puan'
     ? `<textarea id="idmanNot" rows="1" aria-label="İdman notu" placeholder="Not (istersen)"></textarea><h3>Nasıl geçti?</h3><div class="kapsul sabit" style="${renk('spor')}">${puanSecici(0, 'spor', 'Nasıl geçti?').replace('<div>', '<b class="balon"></b><div>')}</div>`
-    : `<form id="rutinForm" novalidate><label>Adı<input id="rutinAd" class="buyukYazi" autocomplete="off" enterkeyhint="done" value="${esc(x?.ne)}"></label><div><strong>Türü</strong><div class="secenek hacimler">${Object.keys(IDMAN_TUR).map(h => `<button type="button" data-hacim="${h}" aria-pressed="false">${turSimge(h)}${h}</button>`).join('')}</div></div><p class="hata" id="rutinHata" hidden></p><button class="ana">Kaydet</button></form>`;
+    : `<form id="rutinForm" novalidate><label>Adı<textarea id="rutinAd" class="tek buyukYazi" rows="1" autocomplete="off" enterkeyhint="done">${esc(x?.ne)}</textarea></label><div><strong>Türü</strong><div class="secenek hacimler">${Object.keys(IDMAN_TUR).map(h => `<button type="button" data-hacim="${h}" aria-pressed="false">${turSimge(h)}${h}</button>`).join('')}</div></div><p class="hata" id="rutinHata" hidden></p><button class="ana">Kaydet</button></form>`;
   if (!ilk && !sakin.matches) $('idmanIci').animate([{ transform: `translateX(${geri ? -40 : 40}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' });
   if (adim === 'yeni' && !ilk) $('rutinAd').focus();
 }
@@ -626,10 +626,10 @@ let harcama = null;
 function harcamaAc(x) {
   harcama = { x, gun: x?.gun ?? secili };
   $('harcamaBaslik').innerHTML = `Harcama <small>${harcama.gun === bugun ? 'bugün' : uzunTarih(harcama.gun)}</small>`; $('harcamaSil').hidden = !x;
-  $('harcamaIci').innerHTML = `<form id="harcamaForm" novalidate><label class="tutar"><input id="h-tutar" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="Tutar" value="${x ? String(x.tutar).replace('.', ',') : ''}"><span>₺</span></label>
-    <input id="h-not" autocomplete="off" enterkeyhint="done" aria-label="Not" placeholder="Not (istersen)" value="${esc(x?.not)}"><p class="hata" id="harcamaHata" role="alert" hidden></p>
+  $('harcamaIci').innerHTML = `<form id="harcamaForm" novalidate><label class="tutar"><textarea id="h-tutar" class="tek" rows="1" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="Tutar">${x ? String(x.tutar).replace('.', ',') : ''}</textarea><span>₺</span></label>
+    <textarea id="h-not" class="tek" rows="1" autocomplete="off" enterkeyhint="done" aria-label="Not" placeholder="Not (istersen)">${esc(x?.not)}</textarea><p class="hata" id="harcamaHata" role="alert" hidden></p>
     <div class="etiketler" role="group" aria-label="Kategori">${kategoriler().map(k => `<button type="button" data-kat="${esc(k)}" aria-pressed="${x?.kat === k}">${katSimge(k)}<span>${esc(k)}</span></button>`).join('')}<button type="button" id="yeniKat" aria-label="Yeni kategori"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
-    <input id="katAd" autocomplete="off" enterkeyhint="done" aria-label="Yeni kategorinin adı" placeholder="Yeni kategorinin adı"><button hidden></button></form>`.replace('<input id="katAd"', '<div id="katYeni" hidden><input id="katAd"').replace('kategorinin adı"><button hidden>', 'kategorinin adı"></div><button hidden>');
+    <div id="katYeni" hidden><textarea id="katAd" class="tek" rows="1" autocomplete="off" enterkeyhint="done" aria-label="Yeni kategorinin adı" placeholder="Yeni kategorinin adı"></textarea></div><button hidden></button></form>`;
   $('harcamaD').showModal(); $('h-tutar').focus();
 }
 async function harcamaKaydet(kat) {
@@ -646,6 +646,17 @@ $('harcamaD').addEventListener('submit', e => {
 $('harcamaD').addEventListener('input', () => { $('harcamaHata').hidden = true; });
 $('harcamaD').addEventListener('close', () => { harcama = null; $('harcamaIci').innerHTML = ''; });
 
+/* ───────── Tek satırlık yazı alanları ─────────
+   Chrome Android, her <input> için klavyenin üstüne şifre/kart/adres çubuğu koyuyor ve autocomplete="off" bunu
+   durdurmuyor; <textarea> için koymuyor. Bu yüzden alanlar textarea, burada tek satırlık gibi davranıyorlar. */
+const tekMi = e => e.target.matches?.('textarea.tek');
+const tekBitti = el => { if (el.id === 'yapDuzen') yapDuzenBitir(); else el.form?.requestSubmit(); };
+document.addEventListener('keydown', e => { if (tekMi(e) && e.key === 'Enter' && !e.isComposing && !e.defaultPrevented) { e.preventDefault(); tekBitti(e.target); } });
+document.addEventListener('beforeinput', e => { if (tekMi(e) && /^insert(LineBreak|Paragraph)$/.test(e.inputType)) { e.preventDefault(); tekBitti(e.target); } });
+document.addEventListener('input', e => { if (tekMi(e) && /[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, ' ').trimStart(); }, true);
+
+document.addEventListener('focusout', e => { if (tekMi(e)) e.target.scrollLeft = 0; }); // uzun yazı başından görünsün
+
 /* ───────── Kayıt formu (idman düzenleme) ───────── */
 let formDurum = null;
 function formAc(tur, x) {
@@ -655,9 +666,9 @@ function formAc(tur, x) {
     const v = x?.[f.k];
     if (f.tip === 'secim') { formDurum.secim[f.k] = v ?? (f.zorunlu ? undefined : f.sec[0]); return `<div><strong>${f.ad}</strong><div class="secenek" data-alan="${f.k}">${(v != null && !f.sec.includes(v) ? [v, ...f.sec] : f.sec).map(s => `<button type="button" data-secenek="${esc(s)}" aria-pressed="${s === formDurum.secim[f.k]}">${esc(s)}</button>`).join('')}</div></div>`; }
     if (f.tip === 'skor') { formDurum.secim[f.k] = v; return `<div><strong>${f.ad}</strong>${puanSecici(v, tur, f.ad)}</div>`; }
-    return `<label>${f.ad}<input id="a-${f.k}" autocomplete="off" ${f.zorunlu ? 'class="buyukYazi" enterkeyhint="done"' : ''} ${f.tip === 'sayi' ? 'class="sayi" inputmode="decimal"' : ''} value="${esc(f.tip === 'sayi' && v != null ? String(v).replace('.', ',') : v)}"></label>`;
+    return `<label>${f.ad}<textarea id="a-${f.k}" class="tek${f.zorunlu ? ' buyukYazi' : ''}${f.tip === 'sayi' ? ' sayi' : ''}" rows="1" autocomplete="off" enterkeyhint="done" ${f.tip === 'sayi' ? 'inputmode="decimal"' : ''}>${esc(f.tip === 'sayi' && v != null ? String(v).replace('.', ',') : v)}</textarea></label>`;
   }).join('') + `<p class="hata" id="formHata" hidden></p><button class="ana">Kaydet</button>`;
-  $('formSil').hidden = !x; $('formD').showModal(); $('form').querySelector('input').focus();
+  $('formSil').hidden = !x; $('formD').showModal(); $('form').querySelector('textarea').focus();
 }
 $('form').addEventListener('submit', async e => {
   e.preventDefault(); if (!formDurum) return;
