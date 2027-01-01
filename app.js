@@ -1110,23 +1110,19 @@ function azHaftaYeri() { azBugunCiz(); const H = $('azHaftalar'), b = [...H.quer
 const azYilAc = () => ({ yil: true, ...azBosluk });
 const azAyaGec = k => ({ ay: k, yil: false, ...azBosluk, ...(k !== az.ay && { gor: '' }) }), AZ_ILK = '2000-01'; // takvimin gittiği en eski ay
 const azYilKay = n => { const ay = enKucuk(ayKay(az.ay, 12 * n), bugun.slice(0, 7)); return ay < AZ_ILK || (n > 0 && ay.slice(0, 4) === az.ay.slice(0, 4)) ? null : { ay, ...azBosluk, gor: '' }; };
-/* Moda geçiş: düğmeden halka halka bir dalga yayılır, yeni yüz dalganın geçtiği yerden açılır; kapatınca aynı düğmeye geri toplanır */
+/* Moda geçiş: düğmeden sayfa renginde bir dalga yayılıp ekranı örter, altında yeni sayfa kurulur, sonra dalga çekilir; kapatınca düğmeye toplanır.
+   Telefon kasmasın diye yalnız küçük bir daire büyütülür: hareketi ekran kartı yürütür, sayfa dalga boyunca yeniden boyanmaz. */
 let azGecisNo = 0;
 async function azGecis(b, f, cikis) {
-  if (sakin.matches || !document.startViewTransition) return f();
-  const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 40, kok = document.documentElement, renk_ = getComputedStyle(b).backgroundColor, sure = cikis ? 300 : 460, egri = 'cubic-bezier(.35,.05,.3,1)';
-  const d = document.createElement('div'); d.className = 'azDalga'; d.style.cssText = `--d:${renk_}`; d.innerHTML = '<i></i><i></i><i></i>'; const no = ++azGecisNo; document.querySelectorAll('.azDalga').forEach(e => e.remove()); kok.classList.remove('azCikis', 'azGiris'); kok.classList.add('azGeciste', cikis ? 'azCikis' : 'azGiris'); // hızlı aç kapada öncekinin dalgası kalmasın
+  if (sakin.matches || !b) return f();
+  const no = ++azGecisNo, once = sayfa, r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)), D = 240, tam = `scale(${(2.5 * R / D).toFixed(2)})`, kucuk = `scale(${(r.width / D).toFixed(2)})`;
+  const d = document.createElement('div'), h = document.createElement('i'), egri = 'cubic-bezier(.35,.05,.3,1)'; d.className = 'azDalga'; d.style.cssText = `--d:${getComputedStyle(b).backgroundColor}`; h.style.cssText = `left:${x - D / 2}px;top:${y - D / 2}px;width:${D}px;height:${D}px`; d.append(h);
+  document.querySelectorAll('.azDalga').forEach(e => e.remove()); document.body.append(d); titre();
+  const kur = () => new Promise(ok => { azHazir = ok; setTimeout(ok, 900); f(); }), kare = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok))), oynat = (e, k, sure, easing) => e.animate(k, { duration: sure, easing, fill: 'forwards' }).finished;
   try {
-    const v = document.startViewTransition(async () => { await new Promise(ok => { azHazir = ok; setTimeout(ok, 900); f(); }); if (no === azGecisNo) document.body.append(d); });
-    await v.ready; const ac = [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`];
-    kok.animate({ clipPath: cikis ? ac.reverse() : ac }, { duration: sure, easing: egri, fill: 'both', pseudoElement: `::view-transition-${cikis ? 'old' : 'new'}(root)` });
-    [...d.children].forEach((h, n) => { const s = 2 * R; h.style.cssText = `left:${x - R}px;top:${y - R}px;width:${s}px;height:${s}px`; const k = [{ transform: 'scale(0)', opacity: 1 }, { opacity: 1, offset: .6 }, { transform: 'scale(1.12)', opacity: 0 }]; h.animate(cikis ? [{ transform: 'scale(1)', opacity: .6 }, { transform: 'scale(0)', opacity: 1 }] : k, { duration: sure, delay: cikis ? 0 : n * 70, easing: egri, fill: 'both' }); });
-    if (!cikis) { // dalga geçtikçe rozetler ve satırlar hoplar
-      titre(); for (const e of $('analiz').querySelectorAll('.rozet,.azKat')) { const q = e.getBoundingClientRect(); if (q.left > innerWidth || q.right < 0 || q.top > innerHeight) continue; const u = Math.hypot(q.left + q.width / 2 - x, q.top + q.height / 2 - y) / R, buyuk = e.matches('.azKat');
-        e.animate([{ transform: 'none' }, { transform: buyuk ? 'translateY(-5px)' : 'scale(1.2)' }, { transform: 'none' }], { duration: 260, delay: sure * u * .72, easing: 'ease-out' }); }
-    }
-    await v.finished; if (!cikis) await new Promise(o => setTimeout(o, 90));
-  } catch { /* geçiş atlandıysa sayfa zaten değişti */ } finally { d.remove(); if (no === azGecisNo) kok.classList.remove('azGeciste', 'azCikis', 'azGiris'); }
+    if (cikis) { h.style.transform = tam; await oynat(d, [{ opacity: 0 }, { opacity: 1 }], 90, 'ease-out'); await kur(); await kare(); await oynat(h, [{ transform: tam }, { transform: kucuk }], 300, egri); }
+    else { await oynat(h, [{ transform: kucuk }, { transform: tam }], 340, egri); if (sayfa === once) await kur(); await kare(); await oynat(d, [{ opacity: 1 }, { opacity: 0 }], 150, 'ease-out'); }
+  } catch { if (sayfa === once && no === azGecisNo) f(); } finally { d.remove(); }
 }
 function analizAc(tur, b) { az = null; azGecis(b, () => sayfaAc(tur + '-analiz')); }
 /* Mercek: ekranda hep tek bir tane vardır, seçili yılın, ayın, haftanın ya da günün üstünde durur.
