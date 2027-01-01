@@ -27,6 +27,7 @@ const sayiOku = s => {
    gizli: şimdilik ekranda yok, ama eski kayıtlar ve yedekler bozulmasın diye tanımlı */
 const TURLER = {
   yapilacak: { ad: 'Yapılacak', gizli: 1 }, // metin ve bitti (bitirildiği gün, yoksa null)
+  kategori: { ad: 'Kategori', gizli: 1 }, // harcama kategorisi: ad ve ikon. kaldirildi: listeden çıkarılmış
   rutin: { ad: 'Rutin', gizli: 1 }, // idman ekleme listesindeki kalıp: ad ve tür. kaldirildi: listeden çıkarılmış
   foto: { ad: 'Fotoğraf', gizli: 1, ikon: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>', yuz: () => '', puan: () => 1 },
   diyet: {
@@ -47,7 +48,7 @@ const TURLER = {
   },
   gider: {
     ad: 'Gider', ikon: '<path d="M5 3v18l3-2 2 2 2-2 2 2 2-2 3 2V3z"/><path d="M9 8h6M9 12h6"/>',
-    serit: l => { const n = topla(l, x => x.tutar); return (n < 10000 ? eksi(Math.round(n)) : '-' + new Intl.NumberFormat('tr-TR', { notation: 'compact' }).format(n)) + '₺'; }, puan: x => x.tutar
+    serit: l => { const n = topla(l, x => x.tutar); return (n < 10000 ? eksi(Math.round(n)) : '-' + new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 }).format(n)) + '₺'; }, puan: x => x.tutar
   },
   dusunce: {
     ad: 'Düşünce', gizli: 1, ikon: '<path d="M4 5h16v11H11l-4 4v-4H4z"/>',
@@ -80,10 +81,137 @@ const KAT = {
   Sağlık: '<path d="M12 20S4 15 4 9.2C4 6.5 6 5 8 5c1.7 0 3.1 1 4 2.5C12.9 6 14.3 5 16 5c2 0 4 1.5 4 4.2C20 15 12 20 12 20z"/>',
   Diğer: '<path stroke-width="4" d="M5 12h.1M12 12h.1M19 12h.1"/>'
 };
-const katSimge = k => `<svg class="yog" viewBox="0 0 24 24" aria-hidden="true">${KAT[k] || '<path d="M4 4h8l8 8-8 8-8-8z"/><path d="M8.5 8.5h.1"/>'}</svg>`;
-const kategoriler = () => {
-  const n = new Map(Object.keys(KAT).map(k => [k, 0])); for (const x of kayitlar) if (x.tur === 'gider') n.set(x.kat, (n.get(x.kat) || 0) + 1);
-  const sira = [...n.keys()]; return sira.slice().sort((a, b) => (a === 'Diğer') - (b === 'Diğer') || n.get(b) - n.get(a) || sira.indexOf(a) - sira.indexOf(b));
+// Kategori ikonları: Lucide (lucide.dev), ISC lisansı. "ad", ikon seçilince önerilen kategori adı.
+const IKONLAR = [
+  ['Yeme içme', [
+    { k: 'fork-knife', ad: 'Restoran', c: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7"/>' },
+    { k: 'coffee', ad: 'Kahve', c: '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>' },
+    { k: 'cup-soda', ad: 'İçecek', c: '<path d="m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8"/><path d="M5 8h14"/><path d="M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0"/><path d="m12 8 1-6h2"/>' },
+    { k: 'glass-water', ad: 'Su', c: '<path d="M5.116 4.104A1 1 0 0 1 6.11 3h11.78a1 1 0 0 1 .994 1.105L17.19 20.21A2 2 0 0 1 15.2 22H8.8a2 2 0 0 1-2-1.79z"/><path d="M6 12a5 5 0 0 1 6 0 5 5 0 0 0 6 0"/>' },
+    { k: 'hamburger', ad: 'Hamburger', c: '<path d="M12 16H4a2 2 0 1 1 0-4h16a2 2 0 1 1 0 4h-4.25"/><path d="M5 12a2 2 0 0 1-2-2 9 7 0 0 1 18 0 2 2 0 0 1-2 2"/><path d="M5 16a2 2 0 0 0-2 2 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 2 2 0 0 0-2-2"/><path d="m6.67 12 6.13 4.6a2 2 0 0 0 2.8-.4l3.15-4.2"/>' },
+    { k: 'pizza', ad: 'Pizza', c: '<path d="m12 14-1 1"/><path d="m13.75 18.25-1.25 1.42"/><path d="M17.775 5.654a15.68 15.68 0 0 0-12.121 12.12"/><path d="M18.8 9.3a1 1 0 0 0 2.1 7.7"/><path d="M21.964 20.732a1 1 0 0 1-1.232 1.232l-18-5a1 1 0 0 1-.695-1.232A19.68 19.68 0 0 1 15.732 2.037a1 1 0 0 1 1.232.695z"/>' },
+    { k: 'sandwich', ad: 'Tost', c: '<path d="m2.37 11.223 8.372-6.777a2 2 0 0 1 2.516 0l8.371 6.777"/><path d="M21 15a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-5.25"/><path d="M3 15a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h9"/><path d="m6.67 15 6.13 4.6a2 2 0 0 0 2.8-.4l3.15-4.2"/><rect width="20" height="4" x="2" y="11" rx="1"/>' },
+    { k: 'egg-fried', ad: 'Kahvaltı', c: '<circle cx="11.5" cy="12.5" r="3.5"/><path d="M3 8c0-3.5 2.5-6 6.5-6 5 0 4.83 3 7.5 5s5 2 5 6c0 4.5-2.5 6.5-7 6.5-2.5 0-2.5 2.5-6 2.5s-7-2-7-5.5c0-3 1.5-3 1.5-5C3.5 10 3 9 3 8"/>' },
+    { k: 'croissant', ad: 'Fırın', c: '<path d="M10.2 18H4.774a1.5 1.5 0 0 1-1.352-.97 11 11 0 0 1 .132-6.487"/><path d="M18 10.2V4.774a1.5 1.5 0 0 0-.97-1.352 11 11 0 0 0-6.486.132"/><path d="M18 5a4 3 0 0 1 4 3 2 2 0 0 1-2 2 10 10 0 0 0-5.139 1.42"/><path d="M5 18a3 4 0 0 0 3 4 2 2 0 0 0 2-2 10 10 0 0 1 1.42-5.14"/><path d="M8.709 2.554a10 10 0 0 0-6.155 6.155 1.5 1.5 0 0 0 .676 1.626l9.807 5.42a2 2 0 0 0 2.718-2.718l-5.42-9.807a1.5 1.5 0 0 0-1.626-.676"/>' },
+    { k: 'cake-slice', ad: 'Tatlı', c: '<path d="M16 13H3"/><path d="M16 17H3"/><path d="m7.2 7.9-3.388 2.5A2 2 0 0 0 3 12.01V20a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-8.654c0-2-2.44-6.026-6.44-8.026a1 1 0 0 0-1.082.057L10.4 5.6"/><circle cx="9" cy="7" r="2"/>' },
+    { k: 'ice-cream-cone', ad: 'Dondurma', c: '<path d="m7 11 4.08 10.35a1 1 0 0 0 1.84 0L17 11"/><path d="M17 7A5 5 0 0 0 7 7"/><path d="M17 7a2 2 0 0 1 0 4H7a2 2 0 0 1 0-4"/>' },
+    { k: 'cookie', ad: 'Atıştırmalık', c: '<path d="M11 17h.01"/><path d="M11.496 2c.324-.016.558.292.529.615a4 4 0 0 0 4.235 4.368.713.713 0 0 1 .758.757 4 4 0 0 0 4.366 4.237c.323-.03.63.204.614.527a10 10 0 0 1-2.915 6.566A1 1 0 1 1 4.93 4.918 10 10 0 0 1 11.496 2"/><path d="M12 12h.01"/><path d="M16 16h.01"/><path d="M16 3h.01"/><path d="M21 4h.01"/><path d="M21 8h.01"/><path d="M7 14h.01"/><path d="M9 8h.01"/>' },
+    { k: 'candy', ad: 'Şekerleme', c: '<path d="M10 7v10.9"/><path d="M14 6.1V17"/><path d="M16 7V3a1 1 0 0 1 1.707-.707 2.5 2.5 0 0 0 2.152.717 1 1 0 0 1 1.131 1.131 2.5 2.5 0 0 0 .717 2.152A1 1 0 0 1 21 8h-4"/><path d="M16.536 7.465a5 5 0 0 0-7.072 0l-2 2a5 5 0 0 0 0 7.07 5 5 0 0 0 7.072 0l2-2a5 5 0 0 0 0-7.07"/><path d="M8 17v4a1 1 0 0 1-1.707.707 2.5 2.5 0 0 0-2.152-.717 1 1 0 0 1-1.131-1.131 2.5 2.5 0 0 0-.717-2.152A1 1 0 0 1 3 16h4"/>' },
+    { k: 'banana', ad: 'Meyve', c: '<path d="M4 13c3.5-2 8-2 10 2a5.5 5.5 0 0 1 8 5"/><path d="M5.15 17.89c5.52-1.52 8.65-6.89 7-12C11.55 4 11.5 2 13 2c3.22 0 5 5.5 5 8 0 6.5-4.2 12-10.49 12C5.11 22 2 22 2 20c0-1.5 1.14-1.55 3.15-2.11"/>' },
+    { k: 'carrot', ad: 'Sebze', c: '<path d="M15 16a1 1 0 0 0-7-7q-4 4-5.987 12.385a.5.5 0 0 0 .602.602Q11 20 15 16l-3-3"/><path d="M15 9q4 4 7 0-3-4-7 0 4-4 0-7-4 3 0 7"/><path d="m8 15-2.58-2.58"/>' },
+    { k: 'beef', ad: 'Et', c: '<path d="M16.4 13.7A6.5 6.5 0 1 0 6.28 6.6c-1.1 3.13-.78 3.9-3.18 6.08A3 3 0 0 0 5 18c4 0 8.4-1.8 11.4-4.3"/><path d="m18.5 6 1.754 3.5a6.48 6.48 0 0 1-1.854 8.2C15.4 20.2 11 22 7 22a3 3 0 0 1-2.68-1.66L2.4 16.5"/><circle cx="12.5" cy="8.5" r="2.5"/>' },
+    { k: 'drumstick', ad: 'Tavuk', c: '<path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"/><path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/>' },
+    { k: 'fish', ad: 'Balık', c: '<path d="M6.5 12c.94-3.46 4.94-6 8.5-6s6.06 2.54 7 6c-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/><path d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4"/><path d="m16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98"/>' },
+    { k: 'soup', ad: 'Çorba', c: '<path d="M11.248 3c.273.1.808.53.747 1.36-.05.83-.938 1.2-.989 2.02-.06.78.333 1.24.727 1.62"/><path d="M16.252 3c.268.1.794.53.745 1.36-.06.83-.923 1.2-.993 2.02-.05.78.338 1.24.725 1.62"/><path d="M19.5 12 22 6"/><path d="M4 12a1 1 0 0 0-.99 1.133A9 9 0 0 0 12 21a9 9 0 0 0 8.99-7.867A1 1 0 0 0 20 12z"/><path d="M6.252 3c.268.1.794.53.745 1.36-.06.83-.923 1.2-.993 2.02-.05.78.338 1.24.735 1.62"/><path d="M7 21h10"/>' },
+    { k: 'salad', ad: 'Salata', c: '<path d="M19.496 12a2.5 2.5 0 0 0 .399-2.214A2 2 0 0 0 20.32 6.5 2 2 0 0 0 19 3a2 2 0 0 0-1.5.68 2 2 0 0 0-3.287.424 2.5 2.5 0 0 0-3.189 2.06A3 3 0 0 0 12 12l4-4"/><path d="M4 12a1 1 0 0 0-.99 1.133A9 9 0 0 0 12 21a9 9 0 0 0 8.99-7.867A1 1 0 0 0 20 12z"/><path d="M7 21h10"/><path d="M9.85 6.907A3.5 3.5 0 0 0 5.05 12"/>' },
+    { k: 'chef-hat', ad: 'Yemekhane', c: '<path d="M10 11v5"/><path d="M14 11v5"/><path d="M6 12.65c0-.457-.316-.844-.727-1.041A4 4 0 0 1 7.52 4.034a1.53 1.53 0 0 0 1.367-.547 4 4 0 0 1 6.225 0 1.53 1.53 0 0 0 1.367.547 4 4 0 0 1 2.248 7.575c-.411.197-.727.584-.727 1.04V19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M6 16h12"/>' },
+    { k: 'beer', ad: 'Bira', c: '<path d="M17 11h1a3 3 0 0 1 0 6h-1"/><path d="M9 12v6"/><path d="M13 12v6"/><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5"/><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/>' },
+    { k: 'martini', ad: 'Kokteyl', c: '<path d="M12 12 4.207 4.207A.707.707 0 0 1 4.707 3h14.586a.707.707 0 0 1 .5 1.207z"/><path d="M12 12v10"/><path d="M7 22h10"/>' }
+  ]],
+  ['Yol', [
+    { k: 'bus', ad: 'Otobüs', c: '<path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>' },
+    { k: 'train-front-tunnel', ad: 'Metro', c: '<path d="M2 22V12a10 10 0 1 1 20 0v10"/><path d="M15 6.8v1.4a3 2.8 0 1 1-6 0V6.8"/><path d="M10 15h.01"/><path d="M14 15h.01"/><path d="M10 19a4 4 0 0 1-4-4v-3a6 6 0 1 1 12 0v3a4 4 0 0 1-4 4Z"/><path d="m9 19-2 3"/><path d="m15 19 2 3"/>' },
+    { k: 'train-front', ad: 'Tren', c: '<path d="M8 3.1V7a4 4 0 0 0 8 0V3.1"/><path d="m9 15-1-1"/><path d="m15 15 1-1"/><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"/><path d="m8 19-2 3"/><path d="m16 19 2 3"/>' },
+    { k: 'car-taxi-front', ad: 'Taksi', c: '<path d="M10 2h4"/><path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8"/><path d="M7 14h.01"/><path d="M17 14h.01"/><rect width="18" height="8" x="3" y="10" rx="2"/><path d="M5 18v2"/><path d="M19 18v2"/>' },
+    { k: 'plane', ad: 'Uçak', c: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2"/>' },
+    { k: 'ship', ad: 'Vapur', c: '<path d="M12 2v2"/><path d="M12 9.189V13"/><path d="M19 12V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M19.38 19A11.6 11.6 0 0 0 21 13l-8.188-3.639a2 2 0 0 0-1.624 0L3 13.001a11.6 11.6 0 0 0 2.81 7.76"/><path d="M2 20c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1s1.2 1 2.5 1c2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>' },
+    { k: 'bike', ad: 'Bisiklet', c: '<path d="M12 17.5v-2.672a2 2 0 0 0-.586-1.414l-2.006-2.006a.5.5 0 0 1 .053-.754l3.116-2.337a.5.5 0 0 1 .716.123l1.113 1.67a2 2 0 0 0 1.664.89H17"/><circle cx="16" cy="5" r="1" fill="currentColor"/><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/>' },
+    { k: 'scooter', ad: 'Scooter', c: '<path d="M21 4h-3.5l2 11.05"/><path d="M6.95 17h5.142c.523 0 .95-.406 1.063-.916a6.5 6.5 0 0 1 5.345-5.009"/><circle cx="19.5" cy="17.5" r="2.5"/><circle cx="4.5" cy="17.5" r="2.5"/>' },
+    { k: 'motorbike', ad: 'Motosiklet', c: '<path d="m18 14-1-3"/><path d="m3 9 6 2a2 2 0 0 1 2-2h2a2 2 0 0 1 1.99 1.81"/><path d="M8 17h3a1 1 0 0 0 1-1 6 6 0 0 1 6-6 1 1 0 0 0 1-1v-.75A5 5 0 0 0 17 5"/><circle cx="19" cy="17" r="3"/><circle cx="5" cy="17" r="3"/>' },
+    { k: 'car', ad: 'Araba', c: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>' },
+    { k: 'fuel', ad: 'Benzin', c: '<path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0v-6.998a2 2 0 0 0-.59-1.42L18 5"/><path d="M14 21V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v16"/><path d="M2 21h13"/><path d="M3 9h11"/>' },
+    { k: 'circle-parking', ad: 'Otopark', c: '<path d="M9 12h4a2 2 0 0 0 0-4H9.5a.5.5 0 0 0-.5.5V16"/><circle cx="12" cy="12" r="10"/>' },
+    { k: 'nfc', ad: 'Ulaşım kartı', c: '<path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/>' }
+  ]],
+  ['Okul', [
+    { k: 'graduation-cap', ad: 'Okul', c: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>' },
+    { k: 'book-open', ad: 'Kitap', c: '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>' },
+    { k: 'notebook-pen', ad: 'Defter', c: '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>' },
+    { k: 'pencil-ruler', ad: 'Kırtasiye', c: '<path d="M13 7 8.7 2.7a2.41 2.41 0 0 0-3.4 0L2.7 5.3a2.41 2.41 0 0 0 0 3.4L7 13"/><path d="m8 6 2-2"/><path d="m18 16 2-2"/><path d="m17 11 4.3 4.3c.94.94.94 2.46 0 3.4l-2.6 2.6c-.94.94-2.46.94-3.4 0L11 17"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>' },
+    { k: 'printer', ad: 'Çıktı', c: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>' },
+    { k: 'presentation', ad: 'Kurs', c: '<path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/>' },
+    { k: 'languages', ad: 'Dil kursu', c: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>' },
+    { k: 'clipboard-check', ad: 'Sınav', c: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>' },
+    { k: 'landmark', ad: 'Harç', c: '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>' },
+    { k: 'library', ad: 'Kütüphane', c: '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>' },
+    { k: 'backpack', ad: 'Çanta', c: '<path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 10h8"/><path d="M8 18h8"/><path d="M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>' },
+    { k: 'flask-conical', ad: 'Laboratuvar', c: '<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/>' }
+  ]],
+  ['Ev ve faturalar', [
+    { k: 'key-round', ad: 'Kira', c: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>' },
+    { k: 'bed-single', ad: 'Yurt', c: '<path d="M3 20v-8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8"/><path d="M5 10V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4"/><path d="M3 18h18"/>' },
+    { k: 'building', ad: 'Aidat', c: '<path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M12 6h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M16 6h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/><path d="M8 6h.01"/><path d="M9 22v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/><rect x="4" y="2" width="16" height="20" rx="2"/>' },
+    { k: 'zap', ad: 'Elektrik', c: '<path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/>' },
+    { k: 'droplets', ad: 'Su faturası', c: '<path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05"/><path d="M12.56 6.6A11 11 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/>' },
+    { k: 'flame', ad: 'Doğal gaz', c: '<path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/>' },
+    { k: 'wifi', ad: 'İnternet', c: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>' },
+    { k: 'smartphone', ad: 'Telefon', c: '<rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/>' },
+    { k: 'spray-can', ad: 'Temizlik', c: '<path d="m12 19 8-3"/><path d="M14 6h-2"/><path d="M18 8.172V5a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3.172"/><path d="m20 11-8 3"/><path d="M20 20a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-9a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3z"/><path d="M4 10h.01"/><path d="M4 2h.01"/><path d="M4 6h.01"/><path d="M8 4h.01"/><path d="M8 8h.01"/>' },
+    { k: 'washing-machine', ad: 'Çamaşır', c: '<path d="M3 6h3"/><path d="M17 6h.01"/><rect width="18" height="20" x="3" y="2" rx="2"/><circle cx="12" cy="13" r="5"/><path d="M12 18a2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5"/>' },
+    { k: 'sofa', ad: 'Mobilya', c: '<path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M4 18v2"/><path d="M20 18v2"/><path d="M12 4v9"/>' },
+    { k: 'cooking-pot', ad: 'Mutfak', c: '<path d="M2 12h20"/><path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="m4 8 16-4"/><path d="m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8"/>' },
+    { k: 'lightbulb', ad: 'Ampul', c: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>' },
+    { k: 'hammer', ad: 'Tamirat', c: '<path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"/><path d="m18 15 4-4"/><path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"/>' },
+    { k: 'plant-pot', ad: 'Bitki', c: '<path d="M14 8.536V6a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V4a4 4 0 0 1-4 4 4 4 0 0 0-4 4 5 5 0 0 1-8-4 5 5 0 0 1 8 4c0 2 1 3 1 5"/><path d="m18 17-1.085 3.58A2 2 0 0 1 15 22H9.002a2 2 0 0 1-1.913-1.418L6 17"/><path d="M5 17h14"/>' }
+  ]],
+  ['Gezme ve eğlence', [
+    { k: 'clapperboard', ad: 'Sinema', c: '<path d="m12.296 3.464 3.02 3.956"/><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m6.18 5.276 3.1 3.899"/>' },
+    { k: 'mic-vocal', ad: 'Konser', c: '<path d="m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12"/><path d="M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2s-2.775-3.369-1.5-4.5"/><circle cx="16" cy="7" r="5"/>' },
+    { k: 'music', ad: 'Müzik', c: '<path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19"/><circle cx="18" cy="16" r="3"/><circle cx="6" cy="19" r="3"/>' },
+    { k: 'gamepad-2', ad: 'Oyun', c: '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5"/>' },
+    { k: 'tv', ad: 'Dizi', c: '<path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/>' },
+    { k: 'drama', ad: 'Tiyatro', c: '<path d="M10 11h.01"/><path d="M14 6h.01"/><path d="M18 6h.01"/><path d="M6.5 13.1h.01"/><path d="M22 5c0 9-4 12-6 12s-6-3-6-12q0-3 6-3c6 0 6 1 6 3"/><path d="M17.4 9.9c-.8.8-2 .8-2.8 0"/><path d="M10.1 7.1C9 7.2 7.7 7.7 6 8.6c-3.5 2-4.7 3.9-3.7 5.6 4.5 7.8 9.5 8.4 11.2 7.4.9-.5 1.9-2.1 1.9-4.7"/><path d="M9.1 16.5c.3-1.1 1.4-1.7 2.4-1.4"/>' },
+    { k: 'party-popper', ad: 'Parti', c: '<path d="M10 2.015a3 3 0 0 1 .836 3.216"/><path d="M14.53 8.849c0-.798.37-1.596 1.755-1.596 1.126 0 1.855-.515 1.855-1.684C18.153 2.948 20.6 2 22 2"/><path d="M15 2h.01"/><path d="M21 16h.01"/><path d="M22 11.764a3 3 0 0 0-4.246.247"/><path d="M22 7h.01"/><path d="M3.828 15.828 8.13 20.13"/><path d="m5.46 11.462 7.001 7"/><path d="M6 3h.01"/><path d="M6.591 8.465a1 1 0 0 1 1.585-.249l7.595 7.454a1 1 0 0 1-.341 1.646l-12.134 4.68A1 1 0 0 1 2 20.713L6.54 8.579z"/>' },
+    { k: 'dices', ad: 'Masa oyunu', c: '<rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/>' },
+    { k: 'bowling', ad: 'Bowling', c: '<path d="M10 14h.01"/><path d="M11.09 6.07a8 8 0 1 0 .32 15.81"/><path d="M15 5c0 1.5 1 2 1 4s-2 4-2 7c0 3.057 1.11 4.945 1.633 5.666a.85.85 0 0 0 .696.334h3.257a.85.85 0 0 0 .68-.315C20.812 20.98 22 19.084 22 16c0-3-2-5-2-7s1-2.5 1-4a3 3 0 0 0-6 0"/><path d="M16 9h4"/><path d="M6 13h.01"/><path d="M9 10h.01"/>' },
+    { k: 'trophy', ad: 'Maç', c: '<path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/>' },
+    { k: 'ticket', ad: 'Bilet', c: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>' },
+    { k: 'palette', ad: 'Hobi', c: '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>' },
+    { k: 'camera', ad: 'Fotoğraf', c: '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>' },
+    { k: 'tent', ad: 'Kamp', c: '<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>' },
+    { k: 'palmtree', ad: 'Tatil', c: '<path d="M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h2l1-1 1 1h4"/><path d="M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-3l-1-1-1 1h-3"/><path d="M5.89 9.71c-2.15 2.15-2.3 5.47-.35 7.43l4.24-4.25.7-.7.71-.71 2.12-2.12c-1.95-1.96-5.27-1.8-7.42.35"/><path d="M11 15.5c.5 2.5-.17 4.5-1 6.5h4c2-5.5-.5-12-1-14"/>' },
+    { k: 'hotel', ad: 'Otel', c: '<path d="M10 22v-6.57"/><path d="M12 11h.01"/><path d="M12 7h.01"/><path d="M14 15.43V22"/><path d="M15 16a5 5 0 0 0-6 0"/><path d="M16 11h.01"/><path d="M16 7h.01"/><path d="M8 11h.01"/><path d="M8 7h.01"/><rect x="4" y="2" width="16" height="20" rx="2"/>' },
+    { k: 'luggage', ad: 'Valiz', c: '<path d="M6 20a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2"/><path d="M8 18V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v14"/><path d="M10 20h4"/><circle cx="16" cy="20" r="2"/><circle cx="8" cy="20" r="2"/>' }
+  ]],
+  ['Kişisel', [
+    { k: 'shirt', ad: 'Kıyafet', c: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23"/>' },
+    { k: 'sport-shoe', ad: 'Ayakkabı', c: '<path d="m15 10.42 4.8-5.07"/><path d="M19 18h3"/><path d="M9.5 22 21.414 9.415A2 2 0 0 0 21.2 6.4l-5.61-4.208A1 1 0 0 0 14 3v2a2 2 0 0 1-1.394 1.906L8.677 8.053A1 1 0 0 0 8 9c-.155 6.393-2.082 9-4 9a2 2 0 0 0 0 4h14"/>' },
+    { k: 'scissors', ad: 'Berber', c: '<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>' },
+    { k: 'perfume-bottle', ad: 'Parfüm', c: '<path d="M5 22h6.072"/><path d="M15 5c8-1 8.328 7.676 5 9.536"/><path d="M15.802 10.308C14.776 9.465 14 8.496 14 7"/><path d="M2 2h.01"/><path d="M2 7h.01"/><path d="M5 4.5h.01"/><path d="M8.127 22A8 8 0 0 1 4 15a3 3 0 0 1 .879-2.121C6.879 10.879 10 10 10 7"/><circle cx="18" cy="18" r="4"/><rect x="9" y="2" width="6" height="5" rx="1"/>' },
+    { k: 'gem', ad: 'Takı', c: '<path d="M10.5 3 8 9l4 13 4-13-2.5-6"/><path d="M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z"/><path d="M2 9h20"/>' },
+    { k: 'watch', ad: 'Saat', c: '<path d="M12 10v2.2l1.6 1"/><path d="m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05"/><path d="m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05"/><circle cx="12" cy="12" r="6"/>' },
+    { k: 'glasses', ad: 'Gözlük', c: '<circle cx="6" cy="15" r="4"/><circle cx="18" cy="15" r="4"/><path d="M14 15a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M2.5 13 5 7c.7-1.3 1.4-2 3-2"/><path d="M21.5 13 19 7c-.7-1.3-1.5-2-3-2"/>' },
+    { k: 'dumbbell', ad: 'Spor salonu', c: '<path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/>' },
+    { k: 'pill', ad: 'Eczane', c: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7"/><path d="m8.5 8.5 7 7"/>' },
+    { k: 'stethoscope', ad: 'Doktor', c: '<path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/>' },
+    { k: 'soap-dispenser-droplet', ad: 'Bakım', c: '<path d="M10.5 2v4"/><path d="M14 2H7a2 2 0 0 0-2 2"/><path d="M19.29 14.76A6.67 6.67 0 0 1 17 11a6.6 6.6 0 0 1-2.29 3.76c-1.15.92-1.71 2.04-1.71 3.19 0 2.22 1.8 4.05 4 4.05s4-1.83 4-4.05c0-1.16-.57-2.26-1.71-3.19"/><path d="M9.607 21H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h7V7a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/>' },
+    { k: 'paw-print', ad: 'Evcil hayvan', c: '<circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045q-.64-2.065-2.7-2.705A3.5 3.5 0 0 1 5.5 10Z"/>' }
+  ]],
+  ['Para ve diğer', [
+    { k: 'shopping-bag', ad: 'Alışveriş', c: '<path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/>' },
+    { k: 'gift', ad: 'Hediye', c: '<path d="M12 7v14"/><path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5"/><rect x="3" y="7" width="18" height="4" rx="1"/>' },
+    { k: 'hand-heart', ad: 'Bağış', c: '<path d="M11 14h2a2 2 0 0 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="m14.45 13.39 5.05-4.694C20.196 8 21 6.85 21 5.75a2.75 2.75 0 0 0-4.797-1.837.276.276 0 0 1-.406 0A2.75 2.75 0 0 0 11 5.75c0 1.2.802 2.248 1.5 2.946L16 11.95"/><path d="m2 15 6 6"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a1 1 0 0 0-2.75-2.91"/>' },
+    { k: 'hand-coins', ad: 'Borç', c: '<path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/>' },
+    { k: 'piggy-bank', ad: 'Birikim', c: '<path d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z"/><path d="M16 10h.01"/><path d="M2 8v1a2 2 0 0 0 2 2h1"/>' },
+    { k: 'credit-card', ad: 'Kredi kartı', c: '<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/><path d="M6 14h2"/>' },
+    { k: 'repeat', ad: 'Abonelik', c: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>' },
+    { k: 'package', ad: 'Kargo', c: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>' },
+    { k: 'laptop', ad: 'Bilgisayar', c: '<path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/>' },
+    { k: 'headphones', ad: 'Kulaklık', c: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>' },
+    { k: 'layout-grid', ad: 'Uygulama', c: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>' },
+    { k: 'sparkles', ad: 'Yapay zekâ', c: '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>' },
+    { k: 'users', ad: 'Arkadaşlar', c: '<path d="M14 22v-1a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v1"/><path d="M22 16v-1a3 3 0 0 0-3-3h-4"/><circle cx="16" cy="5" r="3"/><circle cx="8" cy="11" r="3"/>' },
+    { k: 'heart', ad: 'Sevgili', c: '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>' },
+    { k: 'siren', ad: 'Acil', c: '<path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1"/><path d="M18.5 4.5 18 5"/><path d="M2 12h1"/><path d="M12 2v1"/><path d="m4.929 4.929.707.707"/><path d="M12 12v6"/>' }
+  ]]
+];
+const IKON_BUL = new Map(IKONLAR.flatMap(([, l]) => l.map(i => [i.k, i]))), IKON_AD = new Map([...IKON_BUL.values()].map(i => [i.ad.toLocaleLowerCase('tr'), i]));
+let katKayit = new Map(); // kendi eklediğin ya da ikonunu değiştirdiğin kategoriler
+const ETIKET = '<path d="M4 4h8l8 8-8 8-8-8z"/><path d="M8.5 8.5h.1"/>', katCizim = c => `<svg class="yog" viewBox="0 0 24 24" aria-hidden="true">${c || ETIKET}</svg>`;
+const katSimge = k => katCizim(IKON_BUL.get(katKayit.get(k)?.ikon)?.c || KAT[k] || IKON_AD.get(String(k).toLocaleLowerCase('tr'))?.c);
+const kategoriler = (kalsin) => {
+  const n = new Map([...Object.keys(KAT), ...katKayit.keys()].map(k => [k, 0])); for (const x of kayitlar) if (x.tur === 'gider') n.set(x.kat, (n.get(x.kat) || 0) + 1);
+  const sira = [...n.keys()].filter(k => k === kalsin || !katKayit.get(k)?.kaldirildi); return sira.slice().sort((a, b) => (a === 'Diğer') - (b === 'Diğer') || n.get(b) - n.get(a) || sira.indexOf(a) - sira.indexOf(b));
 };
 const ACIK = Object.keys(TURLER).filter(t => !TURLER[t].gizli);
 const renk = t => `--r:var(--${t});--ri:var(--${t}I)`;
@@ -112,7 +240,8 @@ let sayfa = 'bugun', bugun = anahtar(new Date()), secili = bugun;
 
 const gruplandir = () => {
   gunler = new Map(); isGunleri = new Map(); for (const x of kayitlar) if (x.tur === 'yapilacak' && x.bitti) isGunleri.set(x.bitti, (isGunleri.get(x.bitti) || 0) + 1);
-  for (const x of kayitlar.filter(x => x.tur !== 'rutin' && x.tur !== 'yapilacak').sort((a, b) => a.ts - b.ts)) gunler.has(x.gun) ? gunler.get(x.gun).push(x) : gunler.set(x.gun, [x]);
+  katKayit = new Map(kayitlar.filter(x => x.tur === 'kategori').map(x => [x.ad, x]));
+  for (const x of kayitlar.filter(x => !['rutin', 'yapilacak', 'kategori'].includes(x.tur)).sort((a, b) => a.ts - b.ts)) gunler.has(x.gun) ? gunler.get(x.gun).push(x) : gunler.set(x.gun, [x]);
 };
 const kaydet = async (x, blob, sessiz) => {
   await islem(['kayit', 'foto'], 'readwrite', t => { t.objectStore('kayit').put(x); if (blob) t.objectStore('foto').put(blob, x.id); });
@@ -140,7 +269,6 @@ const ayGunleri = (y, a) => Array.from({ length: new Date(y, a + 1, 0).getDate()
 const TAKVIMLI = ['bugun', 'beden', 'gider'], SAYFA_AD = { beden: 'Beden', gider: 'Gider' }, SAYFA_TUR = { beden: ['diyet', 'spor'], gider: ['gider'] };
 // Diyete not düşülmüşse beden takviminde puanın köşesinde küçük bir kağıt durur
 const NOT = '<svg class="notVar" viewBox="0 0 24 24" role="img" aria-label="Not var"><path d="M5 3h14v12l-6 6H5z"/><path d="M19 15h-6v6M9 8h6M9 12h3"/></svg>';
-const giderBantlari = l => { const n = l.length > 3 ? 2 : 3; return Array.from({ length: 3 }, (_, i) => i < n && l[i] ? `<span class="bant b-gider" style="${renk('gider')}"><span>${katSimge(l[i].kat)}<span>${TURLER.gider.serit([l[i]])}</span></span></span>` : i === n && l.length > 3 ? `<span class="bant" style="${renk('gider')}">+${l.length - 2}</span>` : '<span class="bant"></span>').join(''); };
 // Gün rozetleri: puan ve idman türleri yuvarlak, bitirilen iş için sarı tik, harcama kapsül. Her tür hep aynı satırda durur. Beden sayfasında yalnız diyet ve idmanlar, idmanlara ikinci satır.
 const TIK = '<svg viewBox="0 0 24 24" role="img" aria-label="İş bitirildi"><path d="M6 12.5l4 4 8-9"/></svg>';
 const rozet = (tur, ic, ek = '') => `<i class="rozet ${ek}" style="${renk(tur)}">${ic}</i>`;
@@ -151,10 +279,12 @@ const rozetler = (l, beden, is) => {
   const not = beden && dy?.not ? NOT : '', puan = dy?.skor ? rozet('diyet', dy.skor + not) : not;
   return `<span class="rozetler ${beden ? 'bedende' : ''}"><span>${puan}</span><span>${r.slice(0, 2).join('')}</span>${beden ? `<span>${r.slice(2).join('')}</span>` : `<span class="sTik">${is ? `<i class="rozet tamam ${is > 1 ? 'cok' : ''}">${TIK}${is > 1 ? `<b>+${is - 1}</b>` : ''}</i>` : ''}</span><span class="sPara">${g.length ? rozet('gider', TURLER.gider.serit(g), 'para') : ''}</span>`}</span>`;
 };
+// Gider takvimi: günün toplamı tek kapsülde
+const giderRozeti = l => `<span class="rozetler giderde_"><span class="sPara">${l.length ? rozet('gider', TURLER.gider.serit(l), 'para') : ''}</span></span>`;
 const sayfacik = k => {
   const d = tarih(k), l = gunKayitlari(k), gel = k > bugun;
   return `<button class="sayfacik ${k === secili ? 'secili' : ''} ${d.getDay() === 1 ? 'pzt' : ''} ${k === bugun ? 'bugun' : ''} ${gel ? 'gelecek' : ''}" data-sec="${k}" ${gel ? 'disabled' : ''} aria-pressed="${k === secili}" aria-label="${bicim(d, { day: 'numeric', month: 'long', weekday: 'long' })}">
-    <span class="gunUst"><span>${bicim(d, { weekday: 'short' })}</span><b>${d.getDate()}</b></span>${sayfa === 'gider' ? giderBantlari(l.filter(x => x.tur === 'gider')) : rozetler(l, sayfa === 'beden', isGunleri.get(k))}</button>`;
+    <span class="gunUst"><span>${bicim(d, { weekday: 'short' })}</span><b>${d.getDate()}</b></span>${sayfa === 'gider' ? giderRozeti(l.filter(x => x.tur === 'gider')) : rozetler(l, sayfa === 'beden', isGunleri.get(k))}</button>`;
 };
 /* Beden kartı: satırı kaplayan spor kartı, sağ ucunda içine gömülü dikey diyet kapsülü. İkisi de beden sayfasını açar;
    artı idman ekler, sağ alttaki yuvarlak diyet puanını ve not kağıdını açar.
@@ -426,7 +556,7 @@ function birimKaydi() {
 }
 
 /* Gider sayfasının gün kısmı: o günün harcamaları, altında ayın kategorilere dağılımı */
-const giderSatiri = x => `<button class="satir idman giderli" data-duzenle="${x.id}">${katSimge(x.kat)}<span><strong>${esc(x.not || x.kat)}</strong>${x.not ? `<small>${esc(x.kat)}</small>` : ''}</span><b>${eksi(x.tutar)} ₺</b></button>`;
+const giderSatiri = x => `<button class="harcamaKart giderli" data-duzenle="${x.id}"><i>${katSimge(x.kat)}</i><span><strong>${esc(x.not || x.kat)}</strong>${x.not ? `<small>${esc(x.kat)}</small>` : ''}</span><b>${eksi(x.tutar)}<small>₺</small></b></button>`;
 function giderCiz() {
   const l = turdekiler(secili, 'gider'), d = tarih(haftaninGunu(haftaBasi(secili))), ay = ayGunleri(d.getFullYear(), d.getMonth()).flatMap(k => turdekiler(k, 'gider')), o = {};
   for (const x of ay) o[x.kat] = (o[x.kat] || 0) + x.tutar; const sirali = Object.entries(o).sort((p, q) => q[1] - p[1]);
@@ -700,14 +830,45 @@ $('idmanD').addEventListener('cancel', e => { if (e.cancelable && adimSimdi !== 
 $('idmanD').addEventListener('close', () => { adimSimdi = ''; idmanSecim = null; $('idmanIci').innerHTML = ''; });
 
 /* ───────── Harcama yazma: tutarı yaz, kategoriye dokun, kaydolsun ───────── */
-let harcama = null;
+let harcama = null, katSec = null;
+const katDugmeleri = secili => kategoriler(secili).map(k => `<button type="button" data-kat="${esc(k)}" aria-pressed="${secili === k}">${katSimge(k)}<span>${esc(k)}</span></button>`).join('') + '<button type="button" id="yeniKat" aria-label="Yeni kategori"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>';
+const IKON_SEC = '<path d="M13.267 2.08a10 10 0 1 0 8.653 8.653"/><path d="M15 10V9"/><path d="M16 5h6"/><path d="M16.472 15a6 6 0 0 1-8.943 0"/><path d="M19 2v6"/><path d="M9 10V9"/>'; // ikon seçilmemişken görünen işaret
+/* Kategori paneli: harcama penceresinin içinde açılır, yazılan tutar yerinde bekler. Önce yalnız ad görünür, ikon düğmesi menüyü açıp kapatır. ad verilirse o kategorinin ikonu değişir. */
+function katPanelAc(ad) {
+  if (!harcama) return; katPanelKapat(); document.activeElement?.blur?.(); katSec = { ad, ikon: katKayit.get(ad)?.ikon || null, oto: '', baslik: $('harcamaBaslik').innerHTML }; $('harcamaBaslik').textContent = ad ? 'Kategoriyi düzenle' : 'Yeni kategori'; $('harcamaD').classList.add('kategoride');
+  $('harcamaIci').insertAdjacentHTML('beforeend', `<form id="katForm" novalidate><div class="katUst"><button type="button" id="katOnizle" aria-label="İkon seç" aria-expanded="false" aria-controls="ikonlar">${ad ? katSimge(ad) : katCizim(IKON_SEC)}</button><div class="katAlan">${ad ? `<strong>${esc(ad)}</strong>` : '<textarea id="katAd" class="tek" rows="1" maxlength="24" autocomplete="off" enterkeyhint="done" aria-label="Kategorinin adı" placeholder="Adı"></textarea>'}</div>${ad ? `<button type="button" class="cop" id="katSil" aria-label="Kategoriyi listeden kaldır">${COP}</button>` : ''}<button class="ana">${ad ? 'Tamam' : 'Ekle'}</button></div><p class="hata" id="katHata" role="alert" hidden></p>
+    <div class="ikonlar" id="ikonlar" hidden>${IKONLAR.map(([b, l]) => `<h3>${b}</h3><div>${l.map(i => `<button type="button" data-ikon="${i.k}" aria-label="${i.ad}" aria-pressed="${katSec.ikon === i.k}">${katCizim(i.c)}</button>`).join('')}</div>`).join('')}</div></form>`);
+  $('harcamaD').scrollTop = 0; $('katAd')?.focus();
+}
+function ikonMenu(ac) { const m = $('ikonlar'); m.hidden = !ac; $('katOnizle').setAttribute('aria-expanded', !!ac); if (!ac) { $('harcamaD').scrollTop = 0; return; } document.activeElement?.blur?.(); m.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'center' }); }
+function katPanelKapat() { if (!katSec) return false; $('harcamaBaslik').innerHTML = katSec.baslik; katSec = null; $('katForm')?.remove(); $('harcamaD').classList.remove('kategoride'); return true; }
+function ikonSec(k, yazidan) {
+  const i = IKON_BUL.get(k), ad = $('katAd'); katSec.ikon = k; if (!yazidan) katSec.elle = true; $('katOnizle').innerHTML = katCizim(i?.c || IKON_SEC); if (i) { $('katOnizle').classList.remove('eksik'); $('katHata').hidden = true; } if (!yazidan) ikonMenu(false);
+  for (const b of $('katForm').querySelectorAll('[data-ikon]')) b.setAttribute('aria-pressed', b.dataset.ikon === k);
+  if (!yazidan && ad && (!ad.value.trim() || ad.value === katSec.oto)) { ad.value = katSec.oto = i.ad; $('katHata').hidden = true; }
+}
+const katYaz = (ad, ikon, kaldirildi) => { const e = katKayit.get(ad); return kaydet({ id: e?.id ?? yeniId(), gun: e?.gun ?? bugun, ts: e?.ts ?? Date.now(), tur: 'kategori', ad, ikon, kaldirildi }); };
+const katYenile = (ad) => { const k = $('harcamaIci').querySelector('.etiketler'); if (!k) return; k.innerHTML = katDugmeleri(harcama?.x?.kat); const b = [...k.querySelectorAll('[data-kat]')].find(b => b.dataset.kat === ad); b?.classList.add('taze'); b?.scrollIntoView({ block: 'nearest' }); };
+async function katTamam() {
+  const yeni = !katSec.ad, yazi = katSec.ad || $('katAd').value.trim(), hata = m => { $('katHata').textContent = m; $('katHata').hidden = false; }; if (yeni && !katSec.ikon) {
+    hata('Önce bir ikon seç.'); titre(); const o = $('katOnizle'); o.classList.add('eksik');
+    if (!sakin.matches) o.animate([0, -5, 5, -4, 4, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 320 }); return;
+  }
+  if (!yazi) { hata('Adını yaz.'); $('katAd').focus(); return; }
+  const kucuk = t => t.toLocaleLowerCase('tr'), ad = [...kategoriler(), ...katKayit.keys()].find(k => kucuk(k) === kucuk(yazi)) || buyukHarf(yazi), ikon = katSec.ikon || katKayit.get(ad)?.ikon || null;
+  try { await katYaz(ad, ikon, false); } catch { return hata('Kaydedilemedi. Telefonda boş yer olup olmadığına bak.'); }
+  katPanelKapat(); katYenile(ad); if (yeni && sayiOku($('h-tutar').value) > 0) harcamaKaydet(ad); // tutar yazılıysa yeni kategoriyle hemen kaydolur
+}
+async function katKaldir() {
+  const ad = katSec.ad, ikon = katKayit.get(ad)?.ikon || null; await katYaz(ad, ikon, true); katPanelKapat(); katYenile();
+  bildir('Kategori kaldırıldı, eski harcamalar duruyor', async () => { await katYaz(ad, ikon, false); katYenile(ad); });
+}
 function harcamaAc(x) {
   harcama = { x, gun: x?.gun ?? secili };
   $('harcamaBaslik').innerHTML = `Harcama <small>${harcama.gun === bugun ? 'bugün' : uzunTarih(harcama.gun)}</small>`; $('harcamaSil').hidden = !x;
   $('harcamaIci').innerHTML = `<form id="harcamaForm" novalidate><label class="tutar"><textarea id="h-tutar" class="tek" rows="1" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="Tutar">${x ? String(x.tutar).replace('.', ',') : ''}</textarea><span>₺</span></label>
     <textarea id="h-not" class="tek" rows="1" autocomplete="off" enterkeyhint="done" aria-label="Not" placeholder="Not (istersen)">${esc(x?.not)}</textarea><p class="hata" id="harcamaHata" role="alert" hidden></p>
-    <div class="etiketler" role="group" aria-label="Kategori">${kategoriler().map(k => `<button type="button" data-kat="${esc(k)}" aria-pressed="${x?.kat === k}">${katSimge(k)}<span>${esc(k)}</span></button>`).join('')}<button type="button" id="yeniKat" aria-label="Yeni kategori"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
-    <div id="katYeni" hidden><textarea id="katAd" class="tek" rows="1" autocomplete="off" enterkeyhint="done" aria-label="Yeni kategorinin adı" placeholder="Yeni kategorinin adı"></textarea></div><button hidden></button></form>`;
+    <div class="etiketler" role="group" aria-label="Kategori">${katDugmeleri(x?.kat)}</div><button hidden></button></form>`;
   $('harcamaD').showModal(); $('h-tutar').focus();
 }
 async function harcamaKaydet(kat) {
@@ -718,11 +879,16 @@ async function harcamaKaydet(kat) {
   catch { harcama = h; hata('Kaydedilemedi. Telefonda boş yer olup olmadığına bak.'); }
 }
 $('harcamaD').addEventListener('submit', e => {
-  e.preventDefault(); const ad = $('katYeni').hidden ? '' : $('katAd').value.trim(), ayni = ad && kategoriler().find(k => k.toLocaleLowerCase('tr') === ad.toLocaleLowerCase('tr'));
-  harcamaKaydet(ayni || (ad && buyukHarf(ad)) || harcama?.x?.kat);
+  e.preventDefault(); e.target.id === 'katForm' ? katTamam() : harcamaKaydet(harcama?.x?.kat);
 });
-$('harcamaD').addEventListener('input', () => { $('harcamaHata').hidden = true; });
-$('harcamaD').addEventListener('close', () => { harcama = null; $('harcamaIci').innerHTML = ''; });
+$('harcamaD').addEventListener('input', e => {
+  $('harcamaHata').hidden = true; if (e.target.id !== 'katAd') return; $('katHata').hidden = true;
+  // Yazılan ad bir ikonun adıyla başlıyorsa ikon kendiliğinden seçilir, elle seçtiysen karışmaz
+  const t = e.target.value.trim().toLocaleLowerCase('tr'); if (katSec.elle) return; const i = t.length > 1 && [...IKON_AD].find(([ad]) => ad.startsWith(t) || t.startsWith(ad))?.[1]; ikonSec(i ? i.k : null, true);
+});
+$('harcamaD').addEventListener('contextmenu', e => { const b = e.target.closest('[data-kat]'); if (b) { e.preventDefault(); titre(); katPanelAc(b.dataset.kat); } }); // basılı tut: kategoriyi düzenle
+$('harcamaD').addEventListener('cancel', e => { if (!e.cancelable || !katSec) return; e.preventDefault(); $('ikonlar').hidden ? katPanelKapat() : ikonMenu(false); });
+$('harcamaD').addEventListener('close', () => { harcama = null; katSec = null; $('harcamaD').classList.remove('kategoride'); $('harcamaIci').innerHTML = ''; });
 
 /* ───────── Tek satırlık yazı alanları ─────────
    Chrome Android, her <input> için klavyenin üstüne şifre/kart/adres çubuğu koyuyor ve autocomplete="off" bunu
@@ -892,7 +1058,10 @@ document.addEventListener('click', async e => {
   else if (d.yapac) { yapAcik = d.yapac; yapCiz(); const g = $('yapDuzen'); g.focus(); g.setSelectionRange(g.value.length, g.value.length); }
   else if (d.yapsil) { yapAcik = null; await sil(yapBul(d.yapsil)); }
   else if (d.kat) harcamaKaydet(d.kat);
-  else if (b.id === 'yeniKat') { $('katYeni').hidden = false; $('katAd').focus(); $('katYeni').scrollIntoView({ block: 'nearest' }); }
+  else if (b.id === 'yeniKat') katPanelAc();
+  else if (b.id === 'katSil') katKaldir();
+  else if (b.id === 'katOnizle') ikonMenu($('ikonlar').hidden);
+  else if (d.ikon) ikonSec(d.ikon);
   else if (b.id === 'harcamaSil') { const x = harcama.x; $('harcamaD').close(); await sil(x); }
   else if (d.rutin) { const x = rutinler()[Number(d.rutin)]; x.hacim ? idmanAdim('puan', x) : idmanAdim('yeni', x); }
   else if (d.adim) idmanAdim(d.adim);
