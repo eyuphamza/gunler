@@ -6,10 +6,16 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const anahtar = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const tarih = k => { const [y, a, g] = k.split('-').map(Number); return new Date(y, a - 1, g); };
 const kaydir = (k, n) => { const d = tarih(k); d.setDate(d.getDate() + n); return anahtar(d); };
-const bicim = (d, o) => new Intl.DateTimeFormat('tr-TR', o).format(d);
+// Biçimlendirici kurmak pahalıdır, her çeşidi bir kez kurulup saklanır; gün yazıları da hatırlanır. Takvimde gezerken akıcılığın çoğu buradan gelir.
+const bicimler = new Map(), bicimYazi = new Map(), sayilar = new Map();
+const bicim = (d, o) => {
+  const a = JSON.stringify(o); let f = bicimler.get(a); if (!f) bicimler.set(a, f = new Intl.DateTimeFormat('tr-TR', o)); if (o.timeStyle) return f.format(d);
+  const k = a + d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); let y = bicimYazi.get(k); if (y == null) { if (bicimYazi.size > 4000) bicimYazi.clear(); bicimYazi.set(k, y = f.format(d)); } return y;
+};
+const sayiBicim = o => { const a = JSON.stringify(o); let f = sayilar.get(a); if (!f) sayilar.set(a, f = new Intl.NumberFormat('tr-TR', o)); return f; };
 const buyukHarf = s => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1);
-const para = n => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: n % 1 ? 2 : 0, minimumFractionDigits: n % 1 ? 2 : 0 }).format(n) + ' ₺';
-const ondalik = n => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 }).format(n);
+const para = n => sayiBicim({ maximumFractionDigits: n % 1 ? 2 : 0, minimumFractionDigits: n % 1 ? 2 : 0 }).format(n) + ' ₺';
+const ondalik = n => sayiBicim({ maximumFractionDigits: 1 }).format(n);
 const eksi = n => '-' + para(n).replace(/\s₺/, '');
 const topla = (l, f) => l.reduce((t, x) => t + f(x), 0);
 const yeniId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -48,7 +54,7 @@ const TURLER = {
   },
   gider: {
     ad: 'Gider', ikon: '<path d="M5 3v18l3-2 2 2 2-2 2 2 2-2 3 2V3z"/><path d="M9 8h6M9 12h6"/>',
-    serit: l => { const n = topla(l, x => x.tutar); return (n < 10000 ? eksi(Math.round(n)) : '-' + new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 }).format(n)) + '₺'; }, puan: x => x.tutar
+    serit: l => { const n = topla(l, x => x.tutar); return (n < 10000 ? eksi(Math.round(n)) : '-' + sayiBicim({ notation: 'compact', maximumFractionDigits: 1 }).format(n)) + '₺'; }, puan: x => x.tutar
   },
   dusunce: {
     ad: 'Düşünce', gizli: 1, ikon: '<path d="M4 5h16v11H11l-4 4v-4H4z"/>',
@@ -380,7 +386,7 @@ let yaziciBoy = 0, basiliyor = false, yaziciAn = null;
 function yaziciCiz() {
   const l = turdekiler(secili, 'gider'), k = $('fis'), dolu = l.length > 0;
   k.classList.toggle('bos', !dolu); k.setAttribute('aria-label', dolu ? `Gider, toplam ${para(topla(l, x => x.tutar))}` : 'Gider, harcama yok');
-  k.innerHTML = dolu ? `<ul>${l.map(x => `<li><span>${esc(x.not || x.kat)}</span><b>${eksi(x.tutar)}</b></li>`).join('')}</ul><div class="cizgi"><span>+</span></div><div class="fisToplam"><span>Toplam</span><b>${eksi(topla(l, x => x.tutar))} ₺</b></div>` : ikon('gider');
+  const y_ = dolu ? `<ul>${l.map(x => `<li><span>${esc(x.not || x.kat)}</span><b>${eksi(x.tutar)}</b></li>`).join('')}</ul><div class="cizgi"><span>+</span></div><div class="fisToplam"><span>Toplam</span><b>${eksi(topla(l, x => x.tutar))} ₺</b></div>` : ikon('gider'); if (k.yazi === y_ && !basiliyor && yaziciBoy && !yaziciAn) return; k.innerHTML = k.yazi = y_;
   if (dolu) { const u = k.firstChild, ust = () => u.classList.toggle('ustVar', u.scrollTop > 2); u.scrollTop = 1e6; ust(); u.addEventListener('scroll', ust, { passive: true }); } // en yeni satır en altta
   yaziciAn?.cancel(); const boy = k.offsetHeight, fark = boy - yaziciBoy; yaziciBoy = boy;
   // Kağıt en uzun halindeyse boyu değişmez, satırlar içinde kayar
@@ -428,8 +434,8 @@ S.addEventListener('scroll', () => { seritKare ||= requestAnimationFrame(() => {
 /* Şeritte parmak: gezdirince altındaki gün seçilir, kısa ve hızlı fiske haftayı değiştirir, kenarda beklemek komşu haftaya geçirir */
 let surme = null;
 const surmeSec = x => {
-  const q = S.getBoundingClientRect(), i = Math.max(0, Math.min(6, Math.floor((x - q.left - 12) / (q.width - 24) * 7))), k = kaydir(surme.hafta, i), yeni = k > bugun ? bugun : k;
-  if (yeni !== secili && yeni >= surme.hafta) { secili = yeni; secimCiz(); titre(); }
+  const q = surme.q ??= S.getBoundingClientRect(), i = Math.max(0, Math.min(6, Math.floor((x - q.left - 12) / (q.width - 24) * 7))), k = kaydir(surme.hafta, i), yeni = k > bugun ? bugun : k;
+  if (yeni !== secili && yeni >= surme.hafta) { secili = yeni; secimAkit(); titre(); }
   const yon = x < q.left + 16 ? -1 : x > q.right - 16 ? 1 : 0;
   if (!yon) { clearTimeout(surme.kenar); surme.kenar = 0; }
   else surme.kenar ||= setTimeout(() => {
@@ -453,10 +459,13 @@ const surmeBitir = e => {
 };
 S.addEventListener('pointerup', surmeBitir); S.addEventListener('pointercancel', surmeBitir);
 
+// Parmak gezerken işi karelere böler: gün hemen büyür, kartlar ve fiş bir sonraki karede gelir. Arada yeni gün seçilirse eskisi hiç çizilmez.
+let secimKare = 0;
+const secimIsaretle = () => { S.querySelector('.secili')?.classList.remove('secili'); S.querySelector(`[data-sec="${secili}"]`)?.classList.add('secili'); };
+const secimAkit = () => { if (sayfa === 'beden') return secimCiz(); secimIsaretle(); cancelAnimationFrame(secimKare); secimKare = requestAnimationFrame(() => { secimKare = requestAnimationFrame(secimCiz); }); };
 // Seçim değişince yalnızca gereken yerler çizilir
 function secimCiz() {
-  S.querySelector('.secili')?.classList.remove('secili');
-  S.querySelector(`[data-sec="${secili}"]`)?.classList.add('secili');
+  cancelAnimationFrame(secimKare); secimIsaretle();
   $('ozetBaslik').innerHTML = `<span class="${secili === bugun ? 'bugunEtiket' : ''}">${gunAdi(secili)}</span> <small>${uzunTarih(secili)}</small>`;
   if (sayfa === 'beden') { diyetSakla(); bedenCiz(); return baslikCiz(); }
   if (sayfa === 'gider') { giderCiz(); return baslikCiz(); }
@@ -540,7 +549,8 @@ function kaydiracCiz(hb) {
   if (sayfa !== 'bugun') {
     kaydiracAy = ''; const ay = haftaninAyi(hb)[1];
     $('parcalar').innerHTML = h.map(p => `<span class="noktalar">${SAYFA_TUR[sayfa].map(t => `<span style="${renk(t)}">${Array.from({ length: 7 }, (_, n) => { const k = kaydir(p, n), l = puanlilar(k, t), var_ = l.length; return `<i class="${var_ ? 'yapildi' : ''} ${var_ && t === 'spor' && !l.some(x => x.hacim === 'Spor salonu') ? 'salonsuz' : ''} ${k > bugun ? 'gelecek' : ''} ${tarih(k).getMonth() !== ay ? 'komsu' : ''}">${var_ && sayfa === 'gider' ? '<svg viewBox="0 0 12 12"><path d="M3 6.3l2.1 2.1L9 4"/></svg>' : ''}</i>`; }).join('')}</span>`).join('')}</span>`).join('');
-  } else if (kaydiracAy !== h[0] + bugun) { kaydiracAy = h[0] + bugun; $('parcalar').innerHTML = h.map(k => `<span class="${k > bugun ? 'gelecek' : ''}">${tarih(k).getDate()}-${tarih(kaydir(k, 6)).getDate()}</span>`).join(''); }
+  } else if (kaydiracAy !== h[0] + bugun) { kaydiracAy = h[0] + bugun; $('parcalar').innerHTML = h.map(p => `<span class="kareler">${Array.from({ length: 7 }, (_, n) => { const k = kaydir(p, n); return `<u data-kare="${k}" class="${n > 4 ? 'sonu' : ''} ${k > bugun ? 'gelmedi' : ''}"></u>`; }).join('')}</span>`).join(''); } // analizdeki karelerin aynısı: hafta sonu kırmızı, gelmeyen gün soluk
+  for (const e of $('parcalar').querySelectorAll('u')) e.classList.toggle('su', e.dataset.kare === secili); // seçili gün uzar
   [...$('parcalar').children].forEach((e, n) => e.classList.toggle('secili', n === i));
   $('topuz').style.width = 100 / h.length + '%'; $('topuz').style.transform = `translateX(${i * 100}%)`;
   K.setAttribute('aria-valuemax', h.length); K.setAttribute('aria-valuenow', i + 1); K.setAttribute('aria-valuetext', haftaAraligi(hb, true));
@@ -562,7 +572,7 @@ function gunTut(x) {
   const q = M.getBoundingClientRect(), i = Math.max(0, Math.min(6, Math.floor((x - q.left - 12) / (q.width - 24) * 7)));
   let k = kaydir(tutulan, i); if (k > bugun) k = bugun;
   if (k === secili) return;
-  secili = k; titre(); secimCiz(); mercekSec();
+  secili = k; titre(); secimAkit(); mercekSec();
 }
 function kaydiracGit(x, y) {
   sonNokta = [x, y]; const q = $('parcalar').getBoundingClientRect();
@@ -820,8 +830,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.m
    Bir güne ya da alttaki hafta tarihine dokununca yalnız o sayılır, tekrar dokununca ay geri gelir. Aşağıda seçilen soru yanıtlanır,
    bir satıra dokununca takvim de yalnız onu gösterir. Veri girilmemiş gün sıfır sayılmaz, boş kalır. */
 const AZ_SAYFA = { 'gider-analiz': 'gider', 'spor-analiz': 'spor', 'diyet-analiz': 'diyet' };
-const kisaSayi = n => new Intl.NumberFormat('tr-TR', n >= 1000 ? { notation: 'compact', maximumFractionDigits: 1 } : { maximumFractionDigits: 0 }).format(n);
-const ortalama = (l, k) => l.length ? topla(l, x => x[k]) / l.length : 0, birHane = n => n.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+const kisaSayi = n => sayiBicim(n >= 1000 ? { notation: 'compact', maximumFractionDigits: 1 } : { maximumFractionDigits: 0 }).format(n);
+const ortalama = (l, k) => l.length ? topla(l, x => x[k]) / l.length : 0, birHane = n => sayiBicim({ maximumFractionDigits: 1 }).format(n);
 const OLCU = { // diyette satırlar kalem değil ölçü
   skor: { ad: 'Genel skor', yaz: birHane, sade: birHane, ikon: () => ikon('diyet') },
   kal: { ad: 'Kalori', sade: n => para(Math.round(n)).replace(' ₺', ''), yaz: n => '≈ ' + para(Math.round(n)).replace(' ₺', ''), ikon: () => sporCizim('flame') },
@@ -1036,6 +1046,8 @@ function azDilimCiz(e, { a, b, o }) { // a ve b turun kaçta kaçı, o ne kadar 
   d.setAttribute('d', `M0 0L${n(R, A)}A${R} ${R} 0 ${B - A > Math.PI ? 1 : 0} 1 ${n(R, B)}Z`); e.setAttribute('transform', `translate(${n(tam ? 0 : 9 * o, orta)})`);
   im.style.opacity = pay < .06 ? 0 : 1; im.setAttribute('transform', `translate(${n(r, orta)}) scale(${boy}) translate(-12 -12)`);
 }
+let azSurukle = false, azKare = 0, azOlcum = new Map(); // azOlcum: parmak gezerken yerinden oynamayan bölümlerin ölçüsü
+const azOlc = (ad, f) => { if (!azSurukle) return f(); const k = ad + !!az.yil + innerWidth; let v = azOlcum.get(k); if (v === undefined) azOlcum.set(k, v = f()); return v; };
 function analizCiz(ilk) {
   const tur = AZ_SAYFA[sayfa], A = ANALIZ[tur], D = tur === 'diyet';
   if (az?.tur !== tur) { az = { tur, ay: secili.slice(0, 7), ...azBosluk, yil: false, f: azFiltreBos(), soru: 0, kalem: D ? 'skor' : null, gor: haftaBasi(secili) }; ilk = true; }
@@ -1097,7 +1109,9 @@ function analizCiz(ilk) {
   azTakvimGit(az.gor);
   E.querySelector('.azBaslik').innerHTML = `<h2>${baslik}</h2><span class="${tur === 'spor' ? 'uzunca' : ''}">${az.yil || !l.length ? '' : A.toplam(l).replace(/ /g, '\u00a0').replace(',\u00a0', ', ')}</span><button id="azBugun" hidden>Bugüne dön</button>`;
   $('azSorular').hidden = !A.sorular.length; $('azSorular').innerHTML = (D && az.yil ? '<button data-azsoru="0" aria-pressed="true">Aya göre</button>' : '') + A.sorular.map((s, i) => D && (az.yil || (i && (az.hafta || az.gun))) ? '' : `<button data-azsoru="${i}" aria-pressed="${az.soru === i || (D && !i && !!(az.hafta || az.gun))}">${s}</button>`).join('') + `<button id="azFiltreAc" class="${azFiltreli() ? 'dolu' : ''}" aria-expanded="${!!az.panel}" aria-controls="azFiltre" aria-label="Filtre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M7 12h10M10 17.5h4"/></svg></button>`; azFiltreCiz();
-  $('azGovde').innerHTML = ic; $('azGovde').scrollTop = govde; if (grafik) { azGrafikOynat(ilk); azSatirOynat(); } else { azAcilan = null; cancelAnimationFrame(azPastaZ); azDilimler = new Map(); azBoylar = new Map(); } azMercekGit(ilk); azBugunCiz();
+  azMercekGit(ilk); azBugunCiz(); cancelAnimationFrame(azKare); // parmak gezerken önce mercek ve başlık, ardından grafik ve liste; arada kalan günler hiç çizilmez
+  const govdeCiz = () => { if (!$('azGovde')) return; $('azGovde').innerHTML = ic; $('azGovde').scrollTop = govde; if (grafik) { azGrafikOynat(ilk); azSatirOynat(); } else { azAcilan = null; cancelAnimationFrame(azPastaZ); azDilimler = new Map(); azBoylar = new Map(); } };
+  if (azSurukle && !ilk) azKare = requestAnimationFrame(() => { azKare = requestAnimationFrame(govdeCiz); }); else govdeCiz();
 }
 const azGorunen = () => { const T = $('azTakvim'), h = T.dataset.haftalar.split(','); return h[Math.max(0, Math.min(h.length - 1, Math.round(T.scrollLeft / T.clientWidth)))]; };
 // Bugünden uzaklaşınca çıkar; hangi ölçekteysen onun bugününe döner: bu yıl, bu ay, bu hafta ya da bugün
@@ -1129,14 +1143,14 @@ function analizAc(tur, b) { az = null; azGecis(b, () => sayfaAc(tur + '-analiz')
    Yeri, büyümekte olan gün ve aylar için son hâllerine göre hesaplanır; yarı yolda yeni yer verilirse oradan devam eder. */
 function azMercekYeri(kap = $('analiz').dataset.kap) {
   const E = $('analiz'), yer = e => { let x = 0, y = 0, o = e; while (o && o !== E) { x += o.offsetLeft; y += o.offsetTop; o = o.offsetParent; } return { x, y, w: e.offsetWidth, h: e.offsetHeight }; };
-  const esnek = (kutu, sira, n, buyuk, ic) => { const c = getComputedStyle(kutu), sol = parseFloat(c.paddingLeft) || 0, ara = parseFloat(c.columnGap) || 0, bir = (kutu.clientWidth - sol - (parseFloat(c.paddingRight) || 0) - ara * (n - 1) - ic * n) / (n - 1 + buyuk); return [sol + sira * (bir + ic + ara), bir * buyuk + ic]; };
-  if (kap === 'gun') { const T = $('azTakvim'), t = yer(T), [x, w] = esnek(T.firstElementChild, Math.round((tarih(az.gun) - tarih(haftaBasi(az.gun))) / 864e5), 7, 1.45, 4); return { ...t, x: t.x + x, w }; }
-  if (kap === 'ay') { const K = $('azAylar'), t = yer(K), [x, w] = esnek(K, Number(az.ay.slice(5)) - 1, 12, 3.3, 0); return { ...t, h: K.firstElementChild.offsetHeight, x: t.x + x, w }; }
+  const esnek = (ad, kutu, sira, n, buyuk, ic) => { const [sol, ara, en] = azOlc('e' + ad, () => { const c = getComputedStyle(kutu), s = parseFloat(c.paddingLeft) || 0; return [s, parseFloat(c.columnGap) || 0, kutu.clientWidth - s - (parseFloat(c.paddingRight) || 0)]; }), bir = (en - ara * (n - 1) - ic * n) / (n - 1 + buyuk); return [sol + sira * (bir + ic + ara), bir * buyuk + ic]; };
+  if (kap === 'gun') { const T = $('azTakvim'), t = azOlc('T', () => yer(T)), [x, w] = esnek('T', T.firstElementChild, Math.round((tarih(az.gun) - tarih(haftaBasi(az.gun))) / 864e5), 7, 1.45, 4); return { ...t, x: t.x + x, w }; }
+  if (kap === 'ay') { const K = $('azAylar'), t = azOlc('K', () => ({ ...yer(K), h: K.firstElementChild.offsetHeight })), [x, w] = esnek('K', K, Number(az.ay.slice(5)) - 1, 12, 3.3, 0); return { ...t, x: t.x + x, w }; }
   return yer(kap === 'yil' ? $('azYil') : $('azHaftalar').querySelector('[aria-pressed=true] .azKap'));
 }
 function azMercekGit(hemen) {
-  if (!az.yil) { const a = azMercekYeri('ay'), c = $('azAyCizgi'), i = c.firstElementChild; i.style.transition = hemen ? 'none' : ''; i.style.left = a.x - c.offsetLeft + 'px'; i.style.width = a.w + 'px'; } // aylarla günlerin arasındaki çizgide seçili ay
-  const E = $('analiz'), m = $('azMercek'), q = azMercekYeri(), once = m.getBoundingClientRect(), tur = m.dataset.kap, kap = E.dataset.kap; hemen ||= !tur || sakin.matches; m.dataset.kap = kap; const elde = m.classList.contains('tut');
+  if (!az.yil) { const a = azMercekYeri('ay'), c = $('azAyCizgi'), i = c.firstElementChild, sol = azOlc('C', () => c.offsetLeft); i.style.transition = hemen ? 'none' : ''; i.style.left = a.x - sol + 'px'; i.style.width = a.w + 'px'; } // aylarla günlerin arasındaki çizgide seçili ay
+  const E = $('analiz'), m = $('azMercek'), q = azMercekYeri(), tur = m.dataset.kap, kap = E.dataset.kap, once = tur !== kap ? m.getBoundingClientRect() : null; hemen ||= !tur || sakin.matches; m.dataset.kap = kap; const elde = m.classList.contains('tut');
   const yeni = `${q.x}|${q.y}|${q.w}|${q.h}`; if (m.yer === yeni) return; m.yer = yeni; const uzak = tur !== kap;
   m.style.transition = hemen ? 'none' : ''; m.classList.toggle('uzak', uzak); Object.assign(m.style, { left: q.x + 'px', top: q.y + 'px', width: q.w + 'px', height: q.h + 'px' });
   if (hemen || elde) return; const ic = m.firstElementChild; ic.getAnimations().forEach(a => a.id === 'yol' && a.cancel());
@@ -1154,7 +1168,7 @@ function azMercekGit(hemen) {
 let azEn = innerWidth; addEventListener('resize', () => { if (!az || !$('azMercek')) return; if (innerWidth !== azEn) { azEn = innerWidth; analizCiz(true); } else azMercekGit(true); }); // telefon yan çevrilince grafik de yeni ene göre çizilir
 function azDegis(f) { titre(); if ('hafta' in f) az.tam = false; Object.assign(az, f); analizCiz(); }
 function azTakvimGit(h) {
-  const T = $('azTakvim'), x = T.dataset.haftalar.split(',').indexOf(h) * T.clientWidth; az.gor = h; azHaftaYeri();
+  const T = $('azTakvim'); if (azSurukle && T.git === h + T.dataset.haftalar) return; T.git = h + T.dataset.haftalar; const x = T.dataset.haftalar.split(',').indexOf(h) * T.clientWidth; az.gor = h; azHaftaYeri();
   if (Math.abs(T.scrollLeft - x) < 2) T.hedef = null; else if (T.hedef !== x) { T.hedef = x; T.scrollTo({ left: x, behavior: sakin.matches ? 'instant' : 'smooth' }); }
 }
 // Bir önceki ya da sonraki hafta; ay bitince komşu aya geçer
@@ -1205,14 +1219,14 @@ function azTikla(d, b) {
   /* Tek parmak, üç satır: parmak hangi satırdaysa (ay, gün, hafta) altındaki seçilir, kaldırmadan satırdan satıra geçilir.
      Kısa fiske komşuya götürür. */
   const satirBul = (x, y) => {
-    const Y = $('azYil').getBoundingClientRect(); if (y < Y.bottom && x > Y.left - 8 && x < Y.right + 8) return 'yil'; if (az.yil) return g.bolge === 'yil' && y < Y.bottom + 8 ? 'yil' : 'ay';
-    const T = $('azTakvim').getBoundingClientRect(), pay = (ust, alt) => g.bolge === ust ? 7 : g.bolge === alt ? -7 : 0; // sınırda titremesin
+    const Y = azOlc('Y', () => $('azYil').getBoundingClientRect()); if (y < Y.bottom && x > Y.left - 8 && x < Y.right + 8) return 'yil'; if (az.yil) return g.bolge === 'yil' && y < Y.bottom + 8 ? 'yil' : 'ay';
+    const T = azOlc('Tq', () => $('azTakvim').getBoundingClientRect()), pay = (ust, alt) => g.bolge === ust ? 7 : g.bolge === alt ? -7 : 0; // sınırda titremesin
     return y < T.top + pay('ay', 'gun') ? 'ay' : y < T.bottom + 4 + pay('gun', 'hafta') ? 'gun' : 'hafta';
   };
   const gez = (x, y) => {
     const b = satirBul(x, y); g.bolge = b;
     if (b === 'yil') { if (!az.yil) { Object.assign(az, g.soru); azDegis(azYilAc()); } return; }
-    const ay = b === 'ay', kutu = $(ay ? 'azAylar' : b === 'gun' ? 'azTakvim' : 'azHaftalar'), q = kutu.getBoundingClientRect(), h = $('azTakvim').dataset.haftalar.split(','), bol = ay ? 12 : b === 'gun' ? 7 : h.length, ic = b === 'gun' ? 12 : 0, i = Math.max(0, Math.min(bol - 1, Math.floor((x - q.left - ic) / (q.width - 2 * ic) * bol)));
+    const ay = b === 'ay', kutu = $(ay ? 'azAylar' : b === 'gun' ? 'azTakvim' : 'azHaftalar'), q = azOlc('q' + b, () => kutu.getBoundingClientRect()), h = $('azTakvim').dataset.haftalar.split(','), bol = ay ? 12 : b === 'gun' ? 7 : h.length, ic = b === 'gun' ? 12 : 0, i = Math.max(0, Math.min(bol - 1, Math.floor((x - q.left - ic) / (q.width - 2 * ic) * bol)));
     if (ay) { const k = enKucuk(`${az.ay.slice(0, 4)}-${String(i + 1).padStart(2, '0')}`, bugun.slice(0, 7)); if (k !== az.ay || az.yil || az.gun || az.hafta) azDegis({ ...azAyaGec(k), ...g.soru }); }
     else if (b === 'gun') { const k = azSikistir(kaydir(az.gor, i), {}); if (k && k !== az.gun) azDegis(azGunYap(k)); return; } // kenarda beklemek haftayı da yılı da değiştirmez
     else { const k = h.slice(0, i + 1).filter(k => enBuyuk(k, az.ay + '-01') <= bugun).at(-1); if (k && k !== az.hafta) azDegis({ hafta: k, gun: null, gor: k, ...g.soru }); return; }
@@ -1224,7 +1238,7 @@ function azTikla(d, b) {
     if (az.gun) { const k = azAyniGun(f); if (!k) return diren(T, n); Object.assign(f, { gun: k }); } else if (az.hafta) { if (f.gor > bugun) return diren(T, n); f.hafta = f.gor; }
     azDegis(f); if (az.gun || az.hafta || f.ay) gecis(n);
   };
-  const birak = () => { if (g) clearTimeout(g.bekle); g = t0 = null; if ($('azMercek')?.classList.contains('tut')) { $('azMercek').classList.remove('tut'); azBugunCiz(); } };
+  const birak = () => { if (g) clearTimeout(g.bekle); g = t0 = null; azSurukle = false; if ($('azMercek')?.classList.contains('tut')) { $('azMercek').classList.remove('tut'); azBugunCiz(); } };
   E.addEventListener('pointerdown', e => {
     yut = false; if (e.button || !e.isPrimary) return; birak(); const p = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, an: performance.now(), id: e.pointerId }, yer = q => e.target.closest(q);
     const K = yer('#azTakvim,#azAylar,#azHaftalar'); if (K) g = { ...p, K, bolge: { azAylar: 'ay', azTakvim: 'gun', azHaftalar: 'hafta' }[K.id], soru: { soru: az.soru, kalem: az.kalem } }; else if (yer('#azGovde,.azBaslik') && !yer('.azSutunlar.kayar,.azDilim,.azCizgi')) t0 = p;
@@ -1235,7 +1249,7 @@ function azTikla(d, b) {
       g.x = e.clientX; g.y = e.clientY;
       if (!g.acik) {
         const dx = Math.abs(g.x - g.x0), dy = Math.abs(g.y - g.y0); if (Math.hypot(dx, dy) < 8) return; g.acik = yut = true; try { g.K.setPointerCapture(e.pointerId); } catch {}
-        const basla = () => { if (g && az) { g.sec = true; $('azMercek').classList.add('tut'); gez(g.x, g.y); } }; // yana hızlı hareket fiske olabilir, biraz beklenir
+        const basla = () => { if (g && az) { azOlcum.clear(); g.sec = azSurukle = true; $('azMercek').classList.add('tut'); gez(g.x, g.y); } }; // yana hızlı hareket fiske olabilir, biraz beklenir
         if (dy > dx || g.bolge === 'hafta') basla(); else g.bekle = setTimeout(basla, Math.max(0, 170 - (performance.now() - g.an)));
       }
       if (g?.sec) gez(g.x, g.y);

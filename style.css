@@ -493,3 +493,10 @@ label.kutu{position:relative;cursor:text}label.kutu::before{content:"";position:
 .azHarcamalar span small{font-size:13.5px;font-weight:500;color:var(--soluk)}.azHarcamalar .azDokum{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:32px;padding:0}.azDokum svg{width:18px;height:18px;color:var(--soluk)}.azDokum b small{margin-right:10px;font-weight:500;color:var(--soluk)}.azHarcamalar.azDuz{padding:4px 2px 0}.azDuz button{min-height:44px;border-bottom:1px solid var(--cizgi)}
 /* Analize geçiş dalgası: ortası sayfa renginde, kenarında o sayfanın rengi */
 .azDalga{position:fixed;inset:0;z-index:30;overflow:hidden;contain:strict}.azDalga i{position:absolute;border-radius:50%;will-change:transform;background:radial-gradient(closest-side,var(--bg) 84%,color-mix(in srgb,var(--d) 35%,var(--bg)) 91%,var(--d) 97%,color-mix(in srgb,var(--d) 0%,#0000) 100%)}
+/* Ana ekranda haftanın günleri, analizdeki kareler */
+#parcalar .kareler{display:flex;height:20px;align-items:center;justify-content:center;gap:2px}.kareler u{width:5px;height:5px;border-radius:1px;background:color-mix(in srgb,var(--ink) 62%,var(--bg));transition:transform .18s}.kareler u.sonu{background:light-dark(#dc2a1c,#ff5a47)}.kareler u.gelmedi{opacity:.38}.kareler u.su{transform:scaleY(2.2)}
+/* Akıcılık: analizin altındaki değişiklik takvimi yeniden ölçtürmez. Takvimin haftalarına contain ya da content-visibility verme: şerit bir an tek hafta sanılıp seçili gün kayıyor. */
+#azGovde{contain:layout style paint}
+/* Dokunma hissi: tarayıcının mavi kutusu kapalı, basılan düğme kendisi hafifçe soluklaşır. Takvimde parmak gezdiği için orada yoktur. */
+*{-webkit-tap-highlight-color:transparent}button{user-select:none;-webkit-user-select:none}
+button:not(:disabled,.sayfacik,.harcamaKart,.karo,.rutinler button,#azAylar button,#azHaftalar button):active,.azDilim:active{opacity:.6}
